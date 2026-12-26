@@ -1,7 +1,7 @@
 // The Artwork button on a game's page in the Library (and double-click on the header picture).
 // Adds one small button and one style tag; never hooks Steam's windows. A cheap check every 1.5 s
 // notices when you open another game; nothing else runs in the background.
-import { heroContainer, heroHidden, heroHosts, onTop } from '../../../frontend/suite/hero';
+import { heroContainer, heroEdge, putOnHero } from '../../../frontend/suite/hero';
 import { getSettings, onChange } from './core';
 import { onPulse } from '../../../frontend/suite/pulse';
 import { currentPrice } from '../../price/frontend/store';
@@ -66,10 +66,8 @@ function onDbl(e: MouseEvent) {
 let placedAt = 0;
 /** Keep it in the bottom-right corner of what you see of the picture, even when its parent is bigger. */
 function seat(doc: Document, hero: HTMLElement, b: HTMLElement) {
-	const hr = b.parentElement!.getBoundingClientRect();
-	const pr = hero.getBoundingClientRect();
-	b.style.right = `${Math.max(0, Math.round(hr.right - pr.right)) + 16}px`;
-	b.style.bottom = `${Math.max(0, Math.round(hr.bottom - pr.bottom)) + heroHidden(doc, hero) + 16}px`;
+	b.style.right = `${heroEdge(doc, hero, b.parentElement!, 'right') + 16}px`;
+	b.style.bottom = `${heroEdge(doc, hero, b.parentElement!, 'bottom') + 16}px`;
 }
 
 function place() {
@@ -121,23 +119,7 @@ function place() {
 			if (id) import('./picker').then((m) => m.openPicker(id, 0));
 		});
 		b.addEventListener('dblclick', (e) => e.stopPropagation());
-		// check with a real hit test that nothing covers it; if something does, go one parent up
-		const hosts = heroHosts(doc, hero);
-		const put = (h: HTMLElement) => {
-			if (getComputedStyle(h).position === 'static') h.style.position = 'relative';
-			h.appendChild(b);
-			seat(doc, hero, b);
-		};
-		const free = hosts.find((h) => {
-			const was = h.style.position;
-			put(h);
-			if (onTop(doc, b)) return true;
-			b.remove();
-			h.style.position = was;
-			return false;
-		});
-		// covered everywhere: the first place anyway
-		if (!free) put(hosts[0] ?? hero);
+		putOnHero(doc, hero, b, () => seat(doc, hero, b));
 		placedAt = Date.now();
 	}
 	// one double-click listener per window (it checks it is on the header picture)

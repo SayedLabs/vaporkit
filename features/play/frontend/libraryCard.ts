@@ -13,7 +13,7 @@ import { costOf, costPerHour, loadPriceData, onPrices } from './prices';
 import { handFor, handItems, onHand } from './manual';
 import { openInsights } from './dashboard';
 import { onPulse } from '../../../frontend/suite/pulse';
-import { keyClicks, sideBefore, sideCardCss, sideColumn } from '../../../frontend/suite/sidecol';
+import { keepSidePlace, keyClicks, sideBefore, sideCardCss, sideColumn } from '../../../frontend/suite/sidecol';
 
 const W = window as any;
 const ID = 'pti-card';
@@ -206,7 +206,10 @@ function update(force = false) {
 	if (!appid || s.card.placement === 'off' || !shownItems(s).length) return cleanup(doc);
 	const card = doc.getElementById(ID);
 	const key = `${appid}:${s.card.placement}`;
-	if (card?.isConnected && lastKey === key && !force) return;
+	if (card?.isConnected && lastKey === key && !force) {
+		if (card.classList.contains('pc-side')) keepSidePlace(card, s.card.placement === 'sideBottom');
+		return;
+	}
 	if (card?.isConnected && lastKey === key && force) {
 		card.innerHTML = render(appid, s, card.classList.contains('pc-bar') ? 'bar' : 'side');
 		return;

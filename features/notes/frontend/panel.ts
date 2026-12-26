@@ -1,7 +1,7 @@
 // The notes panel on a game's page in the Steam Library.
 // Read-only on Steam's UI: it only adds one element (and a style tag) and never hooks Steam's windows.
 // A cheap 1-second check notices when you open another game; nothing else runs in the background.
-import { heroContainer } from '../../../frontend/suite/hero';
+import { heroContainer, heroEdge, putOnHero } from '../../../frontend/suite/hero';
 import { applyTheme, Theme } from '../shared/theme';
 import { onPulse } from '../../../frontend/suite/pulse';
 import { keepSidePlace, sideBefore, sideColumn } from '../../../frontend/suite/sidecol';
@@ -561,23 +561,23 @@ function mountPill(doc: Document, s: Settings, appid: number, hero: HTMLElement)
 		});
 	}
 	el.classList.toggle('has', filledCount(appid, s) > 0);
-	if (getComputedStyle(hero).position === 'static') hero.style.position = 'relative';
-	hero.appendChild(el);
-	pillClear(doc);
+	putOnHero(doc, hero, el, () => pillClear(doc, hero));
 }
 
-/** Don't sit on top of the price plugin's header card if it uses the same corner. */
-function pillClear(doc: Document) {
-	if (!el || el.id !== PILL || !el.parentElement) return;
-	const hero = el.parentElement;
+/** Don't sit on top of the ratings card if it uses the same corner. */
+function pillClear(doc: Document, hero: HTMLElement | null) {
+	const host = el?.parentElement;
+	if (!el || el.id !== PILL || !host || !hero) return;
 	const card = doc.getElementById('sph-lib-card');
-	let top = '';
+	let top = `${16 + heroEdge(doc, hero, host, 'top')}px`;
 	if (card?.classList.contains('lc-hero')) {
 		const c = card.getBoundingClientRect();
 		const h = hero.getBoundingClientRect();
-		if (c.left - h.left < 200 && c.top - h.top < 60) top = `${Math.round(c.bottom - h.top + 8)}px`;
+		if (c.left - h.left < 200 && c.top - h.top < 60) top = `${Math.round(c.bottom - host.getBoundingClientRect().top + 8)}px`;
 	}
+	const left = `${16 + heroEdge(doc, hero, host, 'left')}px`;
 	if (el.style.top !== top) el.style.top = top;
+	if (el.style.left !== left) el.style.left = left;
 }
 
 export function tick() {
@@ -620,7 +620,7 @@ export function tick() {
 		// (only when you're not typing: moving would drop focus)
 		if (el.id === ID && !focusState.on) keepSidePlace(el, s.placement === 'sideBottom');
 		// the price plugin's header card may arrive after the Notes button: keep them apart
-		if (el.id === PILL && ticks % 2 === 0) pillClear(doc);
+		if (el.id === PILL && ticks % 2 === 0) pillClear(doc, heroContainer(doc, appid));
 		if (placedAs === s.placement) return;
 		// showing the header button as a fallback: look for the column again now and then
 		// (every 5 s for the first minute on this game, then not again until you open another game)

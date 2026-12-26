@@ -592,7 +592,7 @@ export async function rememberProgress(g: GameAch) {
 	releaseSaved();
 }
 
-// games already asked this session that gave no full list (nothing, or only part): not asked again until Steam restarts
+// games already asked this session that gave no full list (nothing, or only part) or no global %: not asked again until Steam restarts
 const pointsTried = new Set<number>();
 
 /** true when "Count points" would still ask Steam for this game */

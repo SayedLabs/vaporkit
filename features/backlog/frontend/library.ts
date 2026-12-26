@@ -4,7 +4,7 @@
 //  - optional Steam collections, one per status,
 //  - optional "mark as Playing when the game starts".
 // Read-only on Steam's own UI: it adds its own elements and one stylesheet, and never hooks Steam windows.
-import { heroContainer, heroHidden } from '../../../frontend/suite/hero';
+import { heroContainer, heroEdge, putOnHero } from '../../../frontend/suite/hero';
 import { activeLook, getBacklog, isLoadFailed, getSaveError, getSettings, getVersion, load, setSharedLookFromTheme, setStatus, Status, STATUSES, statusLabel, subscribe, svg, fmtDate, updateSettings } from '../shared/backlog';
 import { lookCss, statusColors } from '../shared/theme';
 import { diag } from '../shared/diag';
@@ -401,37 +401,38 @@ function mountCtl(doc: Document, appid: number): boolean {
 	const hero = heroContainer(doc, appid);
 	if (!hero) return false;
 	const el = newCtl(doc, appid);
-	el.style.top = s.place.startsWith('top') ? '16px' : 'auto';
-	el.style.bottom = s.place.startsWith('bottom') ? '16px' : 'auto';
-	el.style.left = s.place.endsWith('Left') ? '16px' : 'auto';
-	el.style.right = s.place.endsWith('Right') ? '16px' : 'auto';
-	if (getComputedStyle(hero).position === 'static') hero.style.position = 'relative';
 	renderCtl(el, appid);
-	hero.appendChild(el);
-	avoidOthers(el);
+	putOnHero(doc, hero, el, () => avoidOthers(el, hero));
 	const r = el.getBoundingClientRect();
 	diag(`app ${appid}: control on header (${s.place}, ${s.style}) in ${hero.tagName}.${String(hero.className).slice(0, 40)} rect ${Math.round(r.left)},${Math.round(r.top)} ${Math.round(r.width)}x${Math.round(r.height)}`);
 	return true;
 }
 
-/** If Steam Price History's ratings card sits in the same corner, stack below (or above) it instead of covering it.
- *  Idempotent: only writes a style when the right offset changes. */
-function avoidOthers(el: HTMLElement) {
-	const hero = el.parentElement;
-	if (!hero) return;
+/** Its corner of the picture. If the ratings card or another button of ours sits there, stack below (or above) it
+ *  instead of covering it. Idempotent: only writes a style when the right offset changes. */
+function avoidOthers(el: HTMLElement, hero: HTMLElement) {
+	const host = el.parentElement;
+	if (!host) return;
+	const doc = el.ownerDocument;
+	const set = (k: 'top' | 'bottom' | 'left' | 'right', v: string) => {
+		if (el.style[k] !== v) el.style[k] = v;
+	};
+	const right = el.dataset.place?.endsWith('Right');
+	set('left', right ? 'auto' : `${16 + heroEdge(doc, hero, host, 'left')}px`);
+	set('right', right ? `${16 + heroEdge(doc, hero, host, 'right')}px` : 'auto');
 	const top = el.dataset.place?.startsWith('top');
-	let off = 16 + (top ? 0 : heroHidden(el.ownerDocument, hero));
-	for (const card of Array.from(el.ownerDocument.querySelectorAll<HTMLElement>('#sph-lib-card.lc-hero,#sqn-pill,#sga-hero-btn'))) {
+	let off = 16 + heroEdge(doc, hero, host, top ? 'top' : 'bottom');
+	const hr = host.getBoundingClientRect();
+	for (const card of Array.from(doc.querySelectorAll<HTMLElement>('#sph-lib-card.lc-hero,#sqn-pill,#sga-hero-btn'))) {
 		const a = card.getBoundingClientRect();
 		const b = el.getBoundingClientRect();
 		const h = hero.getBoundingClientRect();
 		const overlapX = a.width > 0 && a.left < b.right && b.left < a.right;
 		const sameHalf = top ? a.top - h.top < h.height / 2 : h.bottom - a.bottom < h.height / 2;
-		if (overlapX && sameHalf && a.bottom > h.top && a.top < h.bottom) off = Math.max(off, top ? Math.round(a.bottom - h.top + 8) : Math.round(h.bottom - a.top + 8));
+		if (overlapX && sameHalf && a.bottom > h.top && a.top < h.bottom) off = Math.max(off, top ? Math.round(a.bottom - hr.top + 8) : Math.round(hr.bottom - a.top + 8));
 	}
-	const v = `${off}px`;
-	if (top && el.style.top !== v) el.style.top = v;
-	if (!top && el.style.bottom !== v) el.style.bottom = v;
+	set('top', top ? `${off}px` : 'auto');
+	set('bottom', top ? 'auto' : `${off}px`);
 }
 
 // ---------------------------------------------------------------- tick (cheap: a path compare when nothing changed)
@@ -482,7 +483,11 @@ function tick() {
 	}
 	if (el && el.isConnected && Number(el.dataset.app) === appid && el.dataset.place === s.place && el.dataset.style === s.style) {
 		if (el.dataset.v !== String(getVersion()) && !(menuFor === appid && doc.getElementById(MENU))) renderCtl(el, appid);
-		if (s.place !== 'underPlay' && ++avoidTick % 3 === 0) avoidOthers(el); // the ratings card may arrive after us, or go away
+		// the ratings card may arrive after us, or go away
+		if (s.place !== 'underPlay' && ++avoidTick % 3 === 0) {
+			const hero = heroContainer(doc, appid);
+			if (hero) avoidOthers(el, hero);
+		}
 		return;
 	}
 	// under the play bar, going to another game: the same control shows the new game (no flicker, no jump)

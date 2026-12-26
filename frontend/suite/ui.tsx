@@ -4,24 +4,33 @@
 // chosen, and each page laid them out in its own way. These take the same props, so a page only changes its import.
 import { Dropdown as SteamDropdown } from 'millennium';
 import { tr } from './i18n';
-import { Children, CSSProperties, isValidElement, ReactNode, useEffect, useRef, useState } from 'react';
+import { Children, createContext, CSSProperties, isValidElement, ReactNode, useContext, useEffect, useRef, useState } from 'react';
+
+/** Id of the text that names the switch in a row (read out by screen readers). */
+const NameId = createContext<string | undefined>(undefined);
+let lastId = 0;
+const useNameId = () => useState(() => `vk-n${++lastId}`)[0];
 
 /** One switch for the whole window (header, cards, rows). */
-export const Toggle = ({ value, onChange, disabled, label }: { value: boolean; onChange?: (v: boolean) => void; disabled?: boolean; label?: string }) => (
-	<button
-		type="button"
-		className="vk-sw"
-		role="switch"
-		aria-checked={!!value}
-		aria-label={label}
-		disabled={disabled}
-		onClick={(e) => {
-			e.stopPropagation();
-			onChange?.(!value);
-		}}
-		onKeyDown={(e) => (e.key === 'Enter' || e.key === ' ') && e.stopPropagation()}
-	/>
-);
+export const Toggle = ({ value, onChange, disabled, label }: { value: boolean; onChange?: (v: boolean) => void; disabled?: boolean; label?: string }) => {
+	const name = useContext(NameId);
+	return (
+		<button
+			type="button"
+			className="vk-sw"
+			role="switch"
+			aria-checked={!!value}
+			aria-label={label}
+			aria-labelledby={label ? undefined : name}
+			disabled={disabled}
+			onClick={(e) => {
+				e.stopPropagation();
+				onChange?.(!value);
+			}}
+			onKeyDown={(e) => (e.key === 'Enter' || e.key === ' ') && e.stopPropagation()}
+		/>
+	);
+};
 
 export const DialogButton = ({ children, onClick, disabled, style, title, primary }: { children?: ReactNode; onClick?: (e: any) => void; disabled?: boolean; style?: CSSProperties; title?: string; primary?: boolean }) => (
 	<button type="button" className={`vk-btn${primary ? ' pri' : ''}`} disabled={disabled} style={style} title={title} onClick={onClick}>
@@ -71,6 +80,7 @@ export const Dropdown = (p: { rgOptions: any[]; selectedOption: any; onChange: (
  * for, so every page reads the same way: what it is on one side, the choice on the other.
  */
 export const Field = ({ label, description, children, childrenLayout }: { label?: ReactNode; description?: ReactNode; children?: ReactNode; childrenLayout?: 'inline' | 'below' }) => {
+	const id = useNameId();
 	const kids = Children.toArray(children);
 	const only = kids.length === 1 && isValidElement(kids[0]) ? (kids[0] as any).type : undefined;
 	const isButton = (t: unknown) => t === DialogButton || t === ConfirmButton;
@@ -81,10 +91,10 @@ export const Field = ({ label, description, children, childrenLayout }: { label?
 	return (
 		<div className={`vk-row ${side}`}>
 			<div className="vk-tx">
-				{label !== undefined && <div className="vk-l">{label}</div>}
+				{label !== undefined && <div className="vk-l" id={id}>{label}</div>}
 				{description && <div className="vk-d">{description}</div>}
 			</div>
-			{kids.length > 0 && <div className="vk-c">{children}</div>}
+			{kids.length > 0 && <div className="vk-c"><NameId.Provider value={label !== undefined ? id : undefined}>{children}</NameId.Provider></div>}
 		</div>
 	);
 };
@@ -104,6 +114,7 @@ export function Tabs<T extends string>({ tabs, value, onChange }: { tabs: [T, st
 
 /** A list of parts to switch on or off and to put in order: switch and name on one side, the arrows on the other. */
 export function OrderList<T extends { id: string; on: boolean }>({ items, name, onChange }: { items: T[]; name: (it: T) => ReactNode; onChange: (n: T[]) => void }) {
+	const id = useNameId();
 	const move = (i: number, d: number) => {
 		const list = [...items];
 		[list[i], list[i + d]] = [list[i + d], list[i]];
@@ -113,8 +124,10 @@ export function OrderList<T extends { id: string; on: boolean }>({ items, name, 
 		<div className="vk-list">
 			{items.map((it, i) => (
 				<div key={it.id} className={`vk-item${it.on ? '' : ' off'}`}>
-					<Toggle value={it.on} onChange={(v) => onChange(items.map((x) => (x.id === it.id ? { ...x, on: v } : x)))} />
-					<span className="nm">{name(it)}</span>
+					<NameId.Provider value={`${id}-${it.id}`}>
+						<Toggle value={it.on} onChange={(v) => onChange(items.map((x) => (x.id === it.id ? { ...x, on: v } : x)))} />
+					</NameId.Provider>
+					<span className="nm" id={`${id}-${it.id}`}>{name(it)}</span>
 					<button type="button" className="vk-ar" aria-label="Move up" title="Move up" disabled={i === 0} onClick={() => move(i, -1)}>
 						<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M4 10l4-4 4 4" /></svg>
 					</button>

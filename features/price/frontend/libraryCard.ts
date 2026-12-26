@@ -1,7 +1,7 @@
 // Ratings + HowLongToBeat (+ your own score) on a game's page in the Steam Library.
 // Three kinds of spots: inside Steam's own info bar, in the right column, or on the header image.
 // Read-only on Steam's UI: it only adds one element and never hooks Steam's windows.
-import { heroContainer, heroHidden, heroHosts, onTop } from '../../../frontend/suite/hero';
+import { heroContainer, heroEdge, putOnHero } from '../../../frontend/suite/hero';
 import { keepSidePlace, keyClicks, sideBefore, sideCardCss, sideColumn } from '../../../frontend/suite/sidecol';
 import { playSectionClasses } from 'millennium';
 import { pagePlayBar } from '../../../frontend/suite/gamestat';
@@ -199,7 +199,8 @@ function seatOnHero(doc: Document, hero: HTMLElement, card: HTMLElement) {
 	const pic = hero.getBoundingClientRect();
 	const top = place.startsWith('top');
 	const right = place.endsWith('Right');
-	let y = 16 + Math.max(0, top ? pic.top - box.top : box.bottom - pic.bottom + heroHidden(doc, hero));
+	const host = card.parentElement!;
+	let y = 16 + heroEdge(doc, hero, host, top ? 'top' : 'bottom');
 	if (top && right) {
 		const names = doc.querySelector('.YK98R-ezaSU-')?.getBoundingClientRect();
 		if (names?.height && names.top >= pic.top && names.bottom < pic.top + pic.height / 2) y = names.bottom - box.top + 10;
@@ -208,13 +209,21 @@ function seatOnHero(doc: Document, hero: HTMLElement, card: HTMLElement) {
 		const btn = doc.getElementById('sga-hero-btn')?.getBoundingClientRect();
 		if (btn?.height && btn.top > pic.top && btn.top < pic.bottom) y = box.bottom - btn.top + 8;
 	}
-	const x = 16 + Math.max(0, right ? box.right - pic.right : pic.left - box.left);
+	const x = 16 + heroEdge(doc, hero, host, right ? 'right' : 'left');
 	card.style.top = top ? `${Math.round(y)}px` : 'auto';
 	card.style.bottom = top ? 'auto' : `${Math.round(y)}px`;
 	card.style.right = right ? `${Math.round(x)}px` : 'auto';
 	card.style.left = right ? 'auto' : `${Math.round(x)}px`;
 }
 
+/** The play bar, the collection names and the Artwork button can come a moment later than the picture. */
+function reseat(doc: Document, appid: number, card: HTMLElement) {
+	if (!card.classList.contains('lc-hero') || Date.now() - Number(card.dataset.born) > 15000) return;
+	const hero = heroContainer(doc, appid);
+	if (hero) seatOnHero(doc, hero, card);
+}
+
+let looks = 0;
 function findSpots(doc: Document, appid: number, placement: LibPlacement): Spot[] {
 	if (placement === 'playbar') return barSpots(doc);
 	if (placement === 'sideTop' || placement === 'sideBottom') {
@@ -358,25 +367,26 @@ async function update(s: LibSettings, cacheHours = 24) {
 		cleanup(doc);
 		existing = null;
 	} else if (existing && s.placement === 'playbar' && existing.dataset.vw !== String(doc.documentElement.clientWidth)) {
-		// the window got wider or narrower: what fits in the play bar is different now
+		// the window got wider or narrower: what fits in the play bar is different now. The page is there already, so the
+		// next best place is used at once when the bar has no room
 		resetMiss();
+		barKey = key;
 		cleanup(doc);
 		existing = null;
 	}
 	if (existing && existing.isConnected && Number(existing.dataset.app) === appid && existing.dataset.place === s.placement) {
 		if (existing.classList.contains('lc-side')) keepSidePlace(existing, s.placement === 'sideBottom');
-		// the play bar and the Artwork button can come a moment later than the picture
-		if (existing.classList.contains('lc-hero') && Date.now() - Number(existing.dataset.born) < 15000) {
-			const hero = heroContainer(doc, appid);
-			if (hero) seatOnHero(doc, hero, existing);
-		}
+		reseat(doc, appid, existing);
 		// other stats join the bar a moment later (players, size on disk): is there still room?
 		if (s.placement === 'playbar' && Date.now() - Number(existing.dataset.born) < 15000) leaveBarIfFull(doc, existing, key);
 		return;
 	}
 	if (existing && existing.isConnected && Number(existing.dataset.app) === appid && existing.dataset.fallback === s.placement) {
-		// it covers part of the header picture there: the right column can still be drawn a little later
-		if (!existing.classList.contains('lc-hero') || Date.now() - Number(existing.dataset.born) > 30000 || !sideSpot(doc, false)) return;
+		if (!existing.classList.contains('lc-hero')) return void keepSidePlace(existing, s.placement === 'sideBottom');
+		reseat(doc, appid, existing);
+		// it covers part of the header picture there: the right column can still be drawn a little later (looking for it
+		// reads the whole page, so not every time)
+		if (Date.now() - Number(existing.dataset.born) > 30000 || ++looks % 5 || !sideSpot(doc, false)) return;
 		cleanup(doc);
 		existing = null;
 	}
@@ -389,7 +399,7 @@ async function update(s: LibSettings, cacheHours = 24) {
 			lastMiss = key;
 			missSince = Date.now();
 		}
-		// give the page a few seconds to render, then fall back to the header image
+		// give the page a few seconds to render, then use the right column, or the header picture
 		if (Date.now() - missSince < 5000) return;
 		const other = elsewhere(doc, appid, s.placement);
 		if (!other) {
@@ -443,22 +453,7 @@ async function update(s: LibSettings, cacheHours = 24) {
 			card.removeAttribute('style');
 			if (sp.kind === 'hero') {
 				card.innerHTML = render(undefined, undefined, s, sp.kind);
-				const hosts = heroHosts(doc, sp.parent);
-				const put = (h: HTMLElement) => {
-					if (getComputedStyle(h).position === 'static') h.style.position = 'relative';
-					h.appendChild(card);
-					seatOnHero(doc, sp.parent, card);
-				};
-				// Steam's logo box can lie over it: go one parent up until it can be clicked
-				const free = hosts.find((h) => {
-					const was = h.style.position;
-					put(h);
-					if (onTop(doc, card) && Array.from(card.children).every((c) => onTop(doc, c))) return true;
-					card.remove();
-					h.style.position = was;
-					return false;
-				});
-				if (!free) put(hosts[0] ?? sp.parent);
+				putOnHero(doc, sp.parent, card, () => seatOnHero(doc, sp.parent, card));
 			}
 			if (sp.kind === 'side' && sp.inset) card.style.margin = `0 ${sp.inset}px 18px`;
 			// as tall as the last one, so the cards below it don't move when the ratings arrive
