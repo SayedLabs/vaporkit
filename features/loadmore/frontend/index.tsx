@@ -89,7 +89,7 @@ const LookSettings = ({ s, update }: PageProps) => {
 				label="Same colours as the rest of Vaporkit"
 				description={
 					suite
-						? 'On: the bar uses the colours and corners from Vaporkit → Colours & look. Off: pick colours below.'
+						? 'Uses the look from Vaporkit → Colours & look, so everything matches. Turn off to pick colours here.'
 						: "The Vaporkit colours couldn't be read just now, so the bar uses its own colours below."
 				}
 				childrenLayout="inline"

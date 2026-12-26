@@ -55,9 +55,9 @@ const PricesSettings = ({ s, update, setMsg }: PageProps) => {
 
 	return (
 		<div>
-			<Field label="Country for prices and discounts" description="Auto uses the country of your Steam account." childrenLayout="below">
+			<Field label="Country for prices and discounts" description="Automatic uses the country of your Steam account." childrenLayout="below">
 				<Dropdown
-					rgOptions={[opt('auto', 'Auto (my Steam account)'), ...COUNTRIES.map(([c, n]) => opt(c, n))]}
+					rgOptions={[opt('auto', 'Automatic (my Steam account)'), ...COUNTRIES.map(([c, n]) => opt(c, n))]}
 					selectedOption={s.country}
 					onChange={(o: any) => update({ ...s, country: o.data })}
 				/>
@@ -108,9 +108,9 @@ const PricesSettings = ({ s, update, setMsg }: PageProps) => {
 				}
 				childrenLayout="below"
 			>
-				<div style={{ display: 'flex', gap: 8 }}>
+				<div style={{ display: 'flex', gap: 8, alignItems: 'center' }}>
 					<div style={{ flex: 1 }}>
-						<TextField value={key} onChange={(e: any) => setKey(e?.target?.value ?? '')} />
+						<TextField placeholder={hasKey ? 'A key is saved' : 'Paste your key'} label="IsThereAnyDeal API key" value={key} onChange={(e: any) => setKey(e?.target?.value ?? '')} />
 					</div>
 					<DialogButton onClick={saveKey} style={{ width: 'auto', minWidth: 80 }}>
 						{key.trim() || !hasKey ? 'Save' : 'Remove'}
@@ -118,7 +118,7 @@ const PricesSettings = ({ s, update, setMsg }: PageProps) => {
 				</div>
 			</Field>
 
-			<Field label="Maintenance" childrenLayout="below">
+			<Field label="Maintenance" description="Load the prices again, or put these settings back to how they came." childrenLayout="below">
 				<div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
 					<DialogButton style={{ width: 'auto' }} onClick={() => backend.clearPriceCache().then(() => setMsg('Cache cleared.'))}>
 						Clear cached prices

@@ -286,7 +286,7 @@ function style(doc: Document) {
 		`[data-vk-lang][dir=rtl] [data-no-i18n=text]{unicode-bidi:plaintext;text-align:right}` +
 		// arrows point the way the text runs
 		`[data-vk-lang][dir=rtl] :is(#pti-win .nb,.sa-ga){transform:scaleX(-1)}` +
-		`[data-vk-lang][dir=rtl] input{direction:ltr;text-align:right}[data-vk-lang][dir=rtl] textarea{unicode-bidi:plaintext}`;
+		`[data-vk-lang][dir=rtl] input{direction:ltr;unicode-bidi:plaintext;text-align:right}[data-vk-lang][dir=rtl] textarea{unicode-bidi:plaintext}`;
 	doc.head.appendChild(st);
 }
 

@@ -34,12 +34,12 @@ export const CSS = `
 .pp-head h2{margin:0;color:var(--sph-strong,#fff);font-size:20px;font-weight:600;letter-spacing:0;text-transform:none}
 .pp-head p{margin:2px 0 0;color:var(--sph-muted,#8f98a0)}
 .pp-acts{display:flex;gap:8px;align-items:center}
-.pp-btn{all:unset;box-sizing:border-box;display:inline-flex;align-items:center;justify-content:center;gap:6px;height:32px;padding:0 14px;border-radius:var(--sph-radius-sm,6px);cursor:pointer;background:var(--sph-fill,rgba(255,255,255,.08));border:1px solid var(--sph-line,rgba(255,255,255,.09));color:var(--sph-strong,#fff);font-size:12.5px;white-space:nowrap;user-select:none}
+.pp-btn{all:unset;box-sizing:border-box;display:inline-flex;align-items:center;justify-content:center;gap:6px;min-height:32px;padding:4px 14px;border-radius:max(var(--sph-radius-sm,4px),3px);cursor:pointer;background:var(--sph-fill,rgba(255,255,255,.08));box-shadow:inset 0 0 0 1px var(--sph-line,rgba(255,255,255,.09));color:var(--sph-strong,#fff);font-size:13px;line-height:1.3;text-align:center;user-select:none}
 .pp-btn:hover{background:var(--sph-hover,rgba(255,255,255,.14))}
 .pp-btn:focus-visible,.pp-tabs button:focus-visible,.pp-x:focus-visible{outline:2px solid var(--sph-accent,#67c1f5);outline-offset:2px}
-.pp-btn.pri{background:var(--sph-accent,#67c1f5);color:var(--sph-accent-ink,#0b141b);border-color:transparent;font-weight:600}
+.pp-btn.pri{background:var(--sph-accent,#67c1f5);color:var(--sph-accent-ink,#0b141b);box-shadow:none}
 .pp-btn.pri:hover{filter:brightness(1.08)}
-.pp-btn.bad{background:var(--sph-bad,#ff5a5a);color:var(--sph-accent-ink,#0b141b);border-color:transparent;font-weight:600}
+.pp-btn.bad{background:var(--sph-bad,#ff5a5a);color:#1b0b0b;box-shadow:none}
 .pp-btn[disabled]{opacity:.45;pointer-events:none}
 .pp-bar{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px;align-items:center;padding:12px;margin:0 0 14px;border-radius:var(--sph-radius,8px);background:var(--sph-panel,rgba(255,255,255,.04));border:1px solid var(--sph-line,rgba(255,255,255,.09))}
 .pp-in{width:100%;height:32px;padding:0 10px;border-radius:var(--sph-radius-sm,6px);border:1px solid var(--sph-line,rgba(255,255,255,.12));background:var(--sph-tile,rgba(0,0,0,.25));color:var(--sph-strong,#fff);outline:none}
@@ -49,7 +49,7 @@ select.pp-in option{background:var(--sph-bg,#1b2533);color:var(--sph-strong,#fff
 .pp-nav{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px;align-items:center;margin:0 0 14px}
 .pp-tabs{display:grid;grid-template-columns:1fr 1fr;gap:6px;padding:4px;border-radius:var(--sph-radius,8px);background:var(--sph-fill,rgba(255,255,255,.05))}
 .pp-tabs button{all:unset;box-sizing:border-box;height:30px;border-radius:var(--sph-radius-sm,6px);text-align:center;cursor:pointer;color:var(--sph-muted,#8f98a0)}
-.pp-tabs button[aria-selected=true]{background:var(--sph-accent-soft,rgba(103,193,245,.16));color:var(--sph-strong,#fff)}
+.pp-tabs button[aria-selected=true]{background:var(--sph-accent,#67c1f5);color:var(--sph-accent-ink,#0b141b)}
 .pp-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px}
 .pp-grid.compact{grid-template-columns:repeat(3,minmax(0,1fr))}
 .pp-card{display:flex;flex-direction:column;border-radius:var(--sph-radius,8px);overflow:hidden;background:var(--sph-panel,rgba(255,255,255,.04));border:1px solid var(--sph-line,rgba(255,255,255,.09));transition:border-color .15s}
@@ -66,7 +66,7 @@ select.pp-in option{background:var(--sph-bg,#1b2533);color:var(--sph-strong,#fff
 .pp-who b{display:block;color:#fff;font-size:14px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;text-shadow:0 1px 3px #000}
 .pp-who .nm{min-width:0}
 .pp-who .sub{display:block;color:#e2e8ee;opacity:.85;font-size:11.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.pp-tag{position:absolute;top:8px;left:8px;z-index:1;font-size:10.5px;padding:1px 8px;border-radius:999px;background:rgba(0,0,0,.6);color:#fff}
+.pp-tag{position:absolute;top:8px;inset-inline-start:8px;z-index:1;font-size:10.5px;padding:1px 8px;border-radius:999px;background:rgba(0,0,0,.6);color:#fff}
 .pp-meta{padding:10px 12px 0;color:var(--sph-muted,#8f98a0);font-size:12px;min-height:44px}
 .pp-row{display:grid;grid-template-columns:minmax(0,1fr) 32px;gap:8px;padding:10px 12px 12px}
 .pp-row .pp-btn{padding:0}
@@ -83,7 +83,7 @@ select.pp-in option{background:var(--sph-bg,#1b2533);color:var(--sph-strong,#fff
 .pp-dlg{width:min(620px,100%);max-height:calc(100vh - 40px);overflow:auto;border-radius:max(var(--sph-radius,8px),6px);background:var(--sph-page,#0f1620);border:1px solid var(--sph-line,rgba(255,255,255,.1));box-shadow:0 24px 70px rgba(0,0,0,.7)}
 .pp-dlg.wide{width:min(980px,100%)}
 .pp-dlg header{display:grid;grid-template-columns:minmax(0,1fr) 32px;align-items:center;gap:10px;padding:16px 18px;border-bottom:1px solid var(--sph-line,rgba(255,255,255,.09))}
-.pp-dlg header h3{margin:0;color:var(--sph-strong,#fff);font-size:16px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.pp-dlg header h3{margin:0;color:var(--sph-strong,#fff);font-size:16px;font-weight:600;overflow-wrap:anywhere}
 .pp-dlg header p{margin:2px 0 0;color:var(--sph-muted,#8f98a0);font-size:12px}
 .pp-dlg .bd{padding:16px 18px;container-type:inline-size}
 .pp-dlg footer{display:grid;grid-template-columns:minmax(0,1fr) auto auto;gap:8px;align-items:center;padding:12px 18px;border-top:1px solid var(--sph-line,rgba(255,255,255,.09))}

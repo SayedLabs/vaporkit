@@ -1,6 +1,8 @@
 // Startup diagnostics, kept in memory (last 400 lines). They are written to
 // <Steam>/millennium-gift-history/debug/frontend_status.html only while "Save troubleshooting files" is on
 // (the backend refuses otherwise), when the Gift History page opens or a scan ends.
+import { mine } from '../../../frontend/suite/account';
+
 const T0 = Date.now();
 const lines: string[] = [];
 
@@ -14,7 +16,7 @@ export function diag(msg: string) {
 /** Write the lines collected so far to the debug file. */
 export async function saveDiagnostics() {
 	try {
-		await backend.saveGiftDebug('frontend_status', lines.join('\n'));
+		await mine(() => backend.saveGiftDebug('frontend_status', lines.join('\n')));
 	} catch {}
 }
 

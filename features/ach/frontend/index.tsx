@@ -1,4 +1,4 @@
-import { DialogButton, Dropdown, Field, Msg, OrderList, Tabs, Toggle } from '../../../frontend/suite/ui';
+import { ConfirmButton, DialogButton, Dropdown, Field, Msg, OrderList, Tabs, Toggle } from '../../../frontend/suite/ui';
 import { useEffect, useRef, useState } from 'react';
 import { GROUP_SORTS } from '../shared/groups';
 import { POINTS_HELP } from '../shared/points';
@@ -75,10 +75,10 @@ const CardSettings = ({ s, update }: PageProps) => (
 		>
 			<Dropdown rgOptions={GROUP_SORTS.map(([id, l]) => opt(id, l))} selectedOption={s.groupSort} onChange={(o: any) => update({ ...s, groupSort: o.data })} />
 		</Field>
-		<Field label="Maintenance" childrenLayout="below">
-			<DialogButton style={{ width: 'auto' }} onClick={() => update({ ...DEFAULT_SETTINGS, theme: s.theme })}>
+		<Field label="Settings on this tab" description="Put them back to how they came." childrenLayout="below">
+			<ConfirmButton style={{ width: 'auto' }} onClick={() => update({ ...DEFAULT_SETTINGS, theme: s.theme })}>
 				Reset this tab
-			</DialogButton>
+			</ConfirmButton>
 		</Field>
 		<div style={note}>Everything comes from your Steam client (the same data as Steam's own Achievements page). Achievement Helper makes no web requests of its own.</div>
 	</div>

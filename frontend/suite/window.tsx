@@ -80,7 +80,7 @@ const CSS = `
 .${ID}-grp h3{margin:0;flex:1;font-size:12px;font-weight:600;letter-spacing:1.3px;text-transform:uppercase;color:var(--sph-muted,#8f98a0)}
 .${ID}-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}
 @media (max-width:1100px){.${ID}-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
-@media (max-width:860px){#${ID}-win{width:calc(100vw - 16px);height:calc(100vh - 16px);grid-template-columns:196px minmax(0,1fr)}#${ID}-head{padding:12px 14px}#${ID}-body{padding:14px 14px 20px}.${ID}-grid{grid-template-columns:minmax(0,1fr)}}
+@media (max-width:860px){#${ID}-win{width:calc(100vw - 16px);height:calc(100vh - 16px);grid-template-columns:196px minmax(0,1fr)}#${ID}-nav button{height:auto;min-height:32px;gap:8px;padding:3px 8px}#${ID}-nav button .nm{white-space:normal;line-height:1.25}#${ID}-head{padding:12px 14px}#${ID}-body{padding:14px 14px 20px}.${ID}-grid{grid-template-columns:minmax(0,1fr)}}
 .${ID}-card{display:flex;flex-direction:column;gap:8px;min-height:104px;padding:14px;border-radius:var(--r);background:var(--sph-panel,rgba(255,255,255,.04));border:1px solid var(--b);cursor:pointer;transition:border-color .15s,background .15s}
 .${ID}-card:hover{border-color:color-mix(in srgb,var(--sph-accent,#67c1f5) 45%,transparent)}
 .${ID}-card .top{display:flex;align-items:center;gap:10px}

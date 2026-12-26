@@ -1,5 +1,6 @@
 // The "Achievement helper" card on a game's page in the Steam Library (right column).
 // Read-only on Steam's UI: it adds one element and never hooks Steam's own code.
+import { btnCss } from '../../../frontend/suite/btn';
 import { effectiveLook, onSuiteLook } from '../../../frontend/suite/look';
 import { Ach, AchResult, achUrl, GameAch, gameName, getGameAch, hasGlobal, loadGroups, guideUrl, knownTotal, openUrl, rememberProgress, watchAchievementChanges } from '../shared/data';
 import { LINKS, loadSettings, onSettings, saveSettings, SectionId, Settings, settingsUnread } from '../shared/settings';
@@ -43,8 +44,7 @@ export const CARD_CSS = `
 #${ID} .sa-blur .sa-n,#${ID} .sa-blur .sa-d{filter:blur(4px);transition:filter .15s}
 #${ID} .sa-blur:hover .sa-n,#${ID} .sa-blur:hover .sa-d{filter:none}
 #${ID} .sa-links{display:grid;gap:6px}
-#${ID} .sa-links a{display:flex;align-items:center;justify-content:center;height:30px;padding:0 6px;border-radius:var(--sph-radius-sm);background:var(--sph-accent-soft);color:var(--sph-accent);cursor:pointer;font-size:12px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-#${ID} .sa-links a:hover{background:var(--sph-accent);color:var(--sph-accent-ink)}
+${btnCss(`#${ID} .sa-links a`, true)}
 #${ID} .sa-empty{color:var(--sph-muted);font-size:12px;text-align:center;padding:4px 0}
 #${ID} .sa-h a{color:var(--sph-accent);cursor:pointer;text-transform:none;letter-spacing:0;font-size:11px}
 #${ID} .sa-h a:hover{text-decoration:underline}

@@ -10,7 +10,7 @@ import { restoreShortcuts, tickShortcuts } from './shortcuts';
 
 const W = window as any;
 const note: React.CSSProperties = { opacity: 0.6, fontSize: 12, marginTop: 10, marginBottom: 12 };
-const btn: React.CSSProperties = { width: 'auto', minWidth: 0, padding: '2px 14px', height: 32, lineHeight: '28px' };
+const btn: React.CSSProperties = { width: 'auto', minWidth: 0 };
 
 
 const findApp = (name: string): number => Number((W.appStore?.allApps ?? []).find((a: any) => a?.display_name === name)?.appid) || 0;
@@ -47,14 +47,14 @@ const Links = ({ s, update }: { s: Settings; update: (n: Settings) => void }) =>
 	const ok = !full && !!name.trim() && goodUrl(url.trim());
 	const add = (l: Omit<Link, 'on'>) => update({ ...s, links: [...s.links, { ...l, on: true }] });
 	const ready = READY.filter((r) => !s.links.some((l) => l.url === r.url));
-	const row: React.CSSProperties = { display: 'grid', gridTemplateColumns: '150px minmax(0,1fr) auto auto', gap: 8, alignItems: 'center' };
+	const row: React.CSSProperties = { display: 'grid', gridTemplateColumns: 'minmax(0,150px) minmax(0,1fr) auto auto', gap: 8, alignItems: 'center' };
 	const cut: React.CSSProperties = { whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' };
 	return (
 		<div style={{ display: 'grid', gap: 8, width: '100%' }}>
 			{s.links.map((l, i) => (
 				<div key={`${i}|${l.url}`} style={row}>
-					<span style={{ ...cut, color: 'var(--sph-strong,#fff)' }}>{l.name}</span>
-					<span style={{ ...cut, opacity: 0.6, fontSize: 12 }}>{l.url}</span>
+					<span title={l.name} style={{ ...cut, color: 'var(--sph-strong,#fff)' }}>{l.name}</span>
+					<span style={{ overflowWrap: 'anywhere', opacity: 0.6, fontSize: 12, lineHeight: 1.35 }}>{l.url}</span>
 					<Toggle value={l.on} onChange={(on) => update({ ...s, links: s.links.map((x, j) => (j === i ? { ...x, on } : x)) })} />
 					<DialogButton style={btn} onClick={() => update({ ...s, links: s.links.filter((_, j) => j !== i) })}>
 						Remove

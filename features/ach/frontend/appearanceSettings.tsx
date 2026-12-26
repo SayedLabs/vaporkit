@@ -77,7 +77,7 @@ const Preview = ({ win }: { win: WindowId }) => (
 		</div>
 		<div style={{ display: 'grid', gridTemplateColumns: 'repeat(3,1fr)', gap: 6, marginTop: 10 }}>
 			{['Steam guides', 'SteamHunters', 'YouTube'].map((l) => (
-				<span key={l} style={{ background: 'var(--sph-accent-soft)', color: 'var(--sph-accent)', padding: '6px 0', borderRadius: 'var(--sph-radius-sm)', fontSize: 12, textAlign: 'center' }}>
+				<span key={l} style={{ background: 'var(--sph-fill)', boxShadow: 'inset 0 0 0 1px var(--sph-line)', color: 'var(--sph-strong)', padding: '6px 0', borderRadius: 'var(--sph-radius-sm)', fontSize: 12, textAlign: 'center' }}>
 					{l}
 				</span>
 			))}
@@ -133,7 +133,7 @@ export const AppearanceSettings = ({ s, update }: { s: Settings; update: (n: Set
 			{!t.suite && (
 				<>
 			<LookEditor look={look} set={setLook} />
-			<div style={{ display: 'flex', gap: 8, marginTop: 8, flexWrap: 'wrap' }}>
+			<Field label="Maintenance" description="Put these colours back to how they came." childrenLayout="below"><div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
 				<ConfirmButton style={{ width: 'auto' }} onClick={() => setLook({ ...DEFAULT_LOOK })}>
 					Reset this look
 				</ConfirmButton>
@@ -149,7 +149,7 @@ export const AppearanceSettings = ({ s, update }: { s: Settings; update: (n: Set
 						Copy this look to all windows
 					</DialogButton>
 				)}
-			</div>
+			</div></Field>
 				</>
 			)}
 			<div style={{ opacity: 0.6, fontSize: 12, marginTop: 10, lineHeight: 1.5 }}>

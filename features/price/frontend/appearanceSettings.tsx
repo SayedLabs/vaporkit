@@ -128,7 +128,7 @@ export const AppearanceSettings = ({ s, update }: { s: Settings; update: (n: Set
 				</div>
 			)}
 			<LookEditor look={look} set={setLook} web={web} />
-			<div style={{ display: 'flex', gap: 8, marginTop: 8, flexWrap: 'wrap' }}>
+			<Field label="Maintenance" description="Put these colours back to how they came." childrenLayout="below"><div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
 				<ConfirmButton style={{ width: 'auto' }} onClick={() => setLook({ ...DEFAULT_LOOK })}>
 					Reset this look
 				</ConfirmButton>
@@ -144,7 +144,7 @@ export const AppearanceSettings = ({ s, update }: { s: Settings; update: (n: Set
 						Copy this look to all windows
 					</DialogButton>
 				)}
-			</div>
+			</div></Field>
 			<div style={{ opacity: 0.6, fontSize: 12, marginTop: 10, lineHeight: 1.5 }}>
 				Store pages: reopen the page to see a change. Library: applies within a few seconds.
 			</div>

@@ -426,6 +426,7 @@ async function takeParts(info: any): Promise<{ b64: string; ext: string } | unde
 
 /** Download a picture as base64. The backend does it (SteamGridDB's server doesn't let pages read pictures). */
 export async function download(url: string): Promise<{ b64: string; ext: string } | undefined> {
+	if (isOffline()) return undefined;
 	const info = parse(await backend.sgDownload(url).catch(() => '{"error":"call"}'));
 	if (!info || info.error) {
 		console.warn(TAG, 'download failed', url, info?.error);

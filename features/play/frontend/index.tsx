@@ -119,7 +119,7 @@ const Tracking = ({ s, update, setMsg }: PageProps) => {
 			<Field label="Year in review" description="Highlights of the year in the Insights window’s Year view: most played, busiest day, longest streak and more." childrenLayout="inline">
 				<Toggle value={s.recap} onChange={(v) => update({ ...s, recap: v })} />
 			</Field>
-			<Field label="Maintenance" childrenLayout="below">
+			<Field label="Recorded history" childrenLayout="below">
 				<div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
 					<DialogButton style={auto} onClick={() =>
 							reconcile()

@@ -107,7 +107,7 @@ function twSavePicture(url, key)
     end
     if too_many() then return '{"error":"not now"}' end
     local tmp = fs.join(dir, name .. ".part")
-    local ok, res = pcall(http.download, url, tmp)
+    local ok, res = pcall(http.download, url, tmp, { timeout = 20 })
     local okS, size = pcall(fs.file_size, tmp)
     size = okS and tonumber(size) or 0
     local ext = ok and res and res.status == 200 and size > 0 and size <= MAX_PICTURE and picture_type(tmp) or nil

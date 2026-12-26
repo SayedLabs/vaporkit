@@ -292,7 +292,7 @@ function render(d: RatingsData | undefined, mine: number | undefined, s: LibSett
 					times.map((t) => `<div class="lc-row"><span>${esc(t[2])}</span><div><i style="width:${Math.max(4, (t[1]! / max) * 100).toFixed(1)}%;background:${t[3]}"></i></div><b>${esc(time(t[1], s.exactTimes))}</b></div>`).join('') +
 					`</div>`
 				: '') +
-			(!scores.length && !times.length ? `<div style="color:var(--sph-muted);font-size:12px">${d && d.errors?.length < 3 ? 'No ratings found for this game.' : "Couldn't load the ratings right now."}</div>` : '') +
+			(!scores.length && !times.length ? `<div style="color:var(--sph-muted);font-size:12px">${d && (d.errors?.length ?? 0) < 3 ? 'No ratings found for this game.' : "Couldn't load the ratings right now."}</div>` : '') +
 			`</div>`
 		);
 	}

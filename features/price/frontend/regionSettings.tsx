@@ -1,4 +1,5 @@
-import { Chip, DialogButton, Dropdown, Field, Toggle } from '../../../frontend/suite/ui';
+import { Chip, ConfirmButton, Dropdown, Field, Toggle } from '../../../frontend/suite/ui';
+import { currentLang, tr } from '../../../frontend/suite/i18n';
 import { COUNTRIES, countryName, DEFAULT_SETTINGS, MAX_REGIONS, Settings } from '../shared/settings';
 import { REGION_PRESETS } from '../shared/regions';
 
@@ -20,7 +21,7 @@ export const RegionSettings = ({ s, update }: Props) => {
 	const same = (a: string[], b: string[]) => a.length === b.length && a.every((c, i) => c === b[i]);
 	// countries typed in by hand in older versions still get a chip, so they can be removed
 	const extra: [string, string][] = picked.filter((c) => !COUNTRIES.some(([x]) => x === c)).map((c) => [c, countryName(c)]);
-	const sorted = [...COUNTRIES, ...extra].sort((a, b) => a[1].localeCompare(b[1]));
+	const sorted = [...COUNTRIES, ...extra].sort((a, b) => tr(a[1]).localeCompare(tr(b[1]), currentLang()));
 
 	return (
 		<div>
@@ -81,8 +82,8 @@ export const RegionSettings = ({ s, update }: Props) => {
 				<Field label="Summary tiles" description="Cheapest, your price and most expensive, above the list." childrenLayout="inline">
 					<Toggle value={s.regionTiles} onChange={(v: boolean) => update({ ...s, regionTiles: v })} />
 				</Field>
-				<Field label="Maintenance" childrenLayout="below">
-					<DialogButton
+				<Field label="Maintenance" description="Put these settings back to how they came." childrenLayout="below">
+					<ConfirmButton
 						style={{ width: 'auto' }}
 						onClick={() =>
 							update({
@@ -95,8 +96,8 @@ export const RegionSettings = ({ s, update }: Props) => {
 							})
 						}
 					>
-						Reset this tab
-					</DialogButton>
+						Reset settings
+					</ConfirmButton>
 				</Field>
 			</div>
 			<div style={{ opacity: 0.6, fontSize: 12, marginTop: 10 }}>

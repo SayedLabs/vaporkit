@@ -31,15 +31,18 @@ export const SECTIONS: { id: SectionId; label: string; needsKey?: boolean }[] = 
 	{ id: 'waitlist', label: 'IsThereAnyDeal waitlist', needsKey: true },
 ];
 
-export const COUNTRIES: [string, string][] = [
-	['SA', 'Saudi Arabia'], ['AE', 'United Arab Emirates'], ['KW', 'Kuwait'], ['QA', 'Qatar'], ['BH', 'Bahrain'], ['OM', 'Oman'],
-	['EG', 'Egypt'], ['US', 'United States'], ['GB', 'United Kingdom'], ['DE', 'Germany (Euro)'], ['FR', 'France (Euro)'],
-	['TR', 'Turkey'], ['AR', 'Argentina'], ['BR', 'Brazil'], ['IN', 'India'], ['PK', 'Pakistan'], ['RU', 'Russia'], ['UA', 'Ukraine'],
-	['KZ', 'Kazakhstan'], ['CN', 'China'], ['JP', 'Japan'], ['KR', 'South Korea'], ['ID', 'Indonesia'], ['PH', 'Philippines'],
-	['CA', 'Canada'], ['AU', 'Australia'], ['PL', 'Poland'], ['MX', 'Mexico'], ['ZA', 'South Africa'],
-	['VN', 'Vietnam'], ['CL', 'Chile'], ['CO', 'Colombia'], ['PE', 'Peru'], ['NO', 'Norway'], ['CH', 'Switzerland'],
-	['IL', 'Israel'], ['SG', 'Singapore'], ['TW', 'Taiwan'], ['NZ', 'New Zealand'], ['TH', 'Thailand'],
-];
+/** Store countries to pick from, A to Z ("Automatic" is added in front by the settings page). */
+export const COUNTRIES: [string, string][] = (
+	[
+		['AR', 'Argentina'], ['AU', 'Australia'], ['BH', 'Bahrain'], ['BR', 'Brazil'], ['CA', 'Canada'], ['CL', 'Chile'], ['CN', 'China'],
+		['CO', 'Colombia'], ['EG', 'Egypt'], ['FR', 'France (Euro)'], ['DE', 'Germany (Euro)'], ['HK', 'Hong Kong'], ['IN', 'India'],
+		['ID', 'Indonesia'], ['IL', 'Israel'], ['IT', 'Italy (Euro)'], ['JP', 'Japan'], ['KZ', 'Kazakhstan'], ['KW', 'Kuwait'], ['MY', 'Malaysia'],
+		['MX', 'Mexico'], ['NL', 'Netherlands (Euro)'], ['NZ', 'New Zealand'], ['NO', 'Norway'], ['OM', 'Oman'], ['PK', 'Pakistan'], ['PE', 'Peru'],
+		['PH', 'Philippines'], ['PL', 'Poland'], ['QA', 'Qatar'], ['RU', 'Russia'], ['SA', 'Saudi Arabia'], ['SG', 'Singapore'], ['ZA', 'South Africa'],
+		['KR', 'South Korea'], ['ES', 'Spain (Euro)'], ['SE', 'Sweden (Euro)'], ['CH', 'Switzerland'], ['TW', 'Taiwan'], ['TH', 'Thailand'],
+		['TR', 'Turkey'], ['UA', 'Ukraine'], ['AE', 'United Arab Emirates'], ['GB', 'United Kingdom'], ['US', 'United States'], ['VN', 'Vietnam'],
+	] as [string, string][]
+).sort((a, b) => a[1].localeCompare(b[1], 'en'));
 
 /** Most countries the region compare shows (besides your own). */
 export const MAX_REGIONS = 15;

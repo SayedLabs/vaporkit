@@ -23,7 +23,7 @@ const GOOD = 'var(--sph-accent,#9fd4ff)';
 const WARN = 'var(--sph-mid,#f5c542)';
 const BAD = 'var(--sph-bad,#ff7b7b)';
 const note: React.CSSProperties = { opacity: 0.65, fontSize: 12, marginTop: 10, marginBottom: 12, lineHeight: 1.5 };
-const btn: React.CSSProperties = { width: 'auto', minWidth: 0, padding: '2px 14px', height: 30, lineHeight: '26px' };
+const btn: React.CSSProperties = { width: 'auto', minWidth: 0 };
 /** Steam's buttons look the same when they're off: dim them so you can tell. */
 const off = (d: boolean): React.CSSProperties => (d ? { opacity: 0.4 } : {});
 const KEY_PAGE = 'https://www.steamgriddb.com/profile/preferences/api';
@@ -219,7 +219,7 @@ function Setup({ s, set, setMsg }: { s: Settings; set: (n: Settings) => void; se
 					}}
 				/>
 			</Field>
-			<Field label="Compact shelf menu" description="Tighter rows in the Library's shelf menu (Favorites, collections…), so more fit without scrolling. Off = Steam's own size." childrenLayout="inline">
+			<Field label="Compact shelf menu" description="Tighter rows in the Library's shelf menu (Favourites, collections…), so more fit without scrolling. Off = Steam's own size." childrenLayout="inline">
 				<Toggle
 					value={s.compactShelf}
 					onChange={(v) => {
@@ -419,12 +419,12 @@ function History({ setMsg }: { setMsg: (m: string) => void }) {
 							{c.undone ? ' · undone' : ''}
 						</div>
 					</div>
-					<DialogButton style={{ ...btn, width: 72, padding: 0 }} onClick={() => openGame(c.appid)}>
+					<DialogButton style={{ ...btn, minWidth: 72, padding: '4px 8px' }} onClick={() => openGame(c.appid)}>
 						Open
 					</DialogButton>
 					{c.to === 'undo' ? (
 						<DialogButton
-							style={{ ...btn, width: 72, padding: 0, ...off(!canRedo(c)) }}
+							style={{ ...btn, minWidth: 72, padding: '4px 8px', ...off(!canRedo(c)) }}
 							disabled={!canRedo(c)}
 							title={canRedo(c) ? '' : c.undone ? 'Already redone' : 'The artwork changed again since this undo'}
 							onClick={async () => {
@@ -436,7 +436,7 @@ function History({ setMsg }: { setMsg: (m: string) => void }) {
 						</DialogButton>
 					) : (
 						<DialogButton
-							style={{ ...btn, width: 72, padding: 0, ...off(!canUndo(c)) }}
+							style={{ ...btn, minWidth: 72, padding: '4px 8px', ...off(!canUndo(c)) }}
 							disabled={!canUndo(c)}
 							title={canUndo(c) ? '' : c.undone ? 'Already undone' : "Undo the newer change of this game's artwork first"}
 							onClick={async () => {

@@ -15,8 +15,8 @@ const W = window as any;
 const opt = (data: any, label: string) => ({ data, label });
 const ACCENT = '#67c1f5';
 const note: React.CSSProperties = { opacity: 0.6, fontSize: 12, marginTop: 10, marginBottom: 12, lineHeight: 1.5 };
-const btn: React.CSSProperties = { width: 'auto', minWidth: 0, padding: '2px 12px', height: 28, lineHeight: '24px' };
-const rowBtn: React.CSSProperties = { ...btn, minWidth: 64, padding: '2px 8px' };
+const btn: React.CSSProperties = { width: 'auto', minWidth: 0 };
+const rowBtn: React.CSSProperties = { ...btn, minWidth: 64, padding: '4px 8px' };
 
 const when = (t: number) => {
 	const d = Date.now() - t;
@@ -224,7 +224,7 @@ const PanelSettings = ({ s, set }: { s: Settings; set: (n: Settings) => void }) 
 					))}
 				</div>
 			</Field>
-			<Field label="Maintenance" childrenLayout="below">
+			<Field label="Maintenance" description="Put these settings back to how they came." childrenLayout="below">
 				<ConfirmButton
 					style={{ width: 'auto' }}
 					onClick={() => {

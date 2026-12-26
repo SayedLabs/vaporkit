@@ -40,7 +40,7 @@ color:${o.bad ? 'var(--sph-bad,#ff7b7b)' : 'var(--sph-strong,#dcdedf)'};text-ali
 		const b = doc.createElement('button');
 		b.type = 'button';
 		b.textContent = label;
-		b.style.cssText = `margin-inline-start:12px;padding:4px 10px;border:0;border-radius:max(var(--sph-radius,3px),2px);background:var(--sph-accent,#1a9fff);color:var(--sph-accent-ink,#fff);font:inherit;cursor:pointer`;
+		b.style.cssText = `margin-inline-start:12px;min-height:26px;padding:2px 12px;border:0;border-radius:max(var(--sph-radius-sm,4px),3px);background:var(--sph-accent,#1a9fff);color:var(--sph-accent-ink,#fff);font:inherit;cursor:pointer`;
 		b.addEventListener('click', () => {
 			t.remove();
 			run();

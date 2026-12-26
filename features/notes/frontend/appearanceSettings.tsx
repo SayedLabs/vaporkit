@@ -78,9 +78,9 @@ export const AppearanceSettings = ({ s, set }: { s: Settings; set: (n: Settings)
 			<Field label="Coloured outline" childrenLayout="inline">
 				<Toggle value={look.border} onChange={(v) => setLook({ ...look, border: v })} />
 			</Field>
-				<ConfirmButton style={{ width: 'auto', marginTop: 8 }} onClick={() => setLook({ ...DEFAULT_LOOK })}>
+				<Field label="Maintenance" description="Put these colours back to how they came." childrenLayout="below"><ConfirmButton style={{ width: 'auto' }} onClick={() => setLook({ ...DEFAULT_LOOK })}>
 					Reset this look
-				</ConfirmButton>
+				</ConfirmButton></Field>
 				</div>
 			)}
 		</div>

@@ -89,7 +89,7 @@ export const Field = ({ label, description, children, childrenLayout }: { label?
 	const pair = inner.length > 0 && inner.length < 4 && inner.every((k) => isValidElement(k) && isButton(k.type));
 	const side = only === Toggle || isButton(only) || pair ? 'end' : only === Dropdown ? 'pick' : childrenLayout === 'inline' ? 'end' : 'below';
 	return (
-		<div className={`vk-row ${side}`}>
+		<div className={`vk-row ${side}${pair && inner.length > 1 ? ' many' : ''}`}>
 			<div className="vk-tx">
 				{label !== undefined && <div className="vk-l" id={id}>{label}</div>}
 				{description && <div className="vk-d">{description}</div>}
@@ -309,7 +309,7 @@ export const UI_CSS = `
 .vk-sec:first-child{margin-top:2px}
 @media (max-width:1100px){.vk-row.pick{grid-template-columns:minmax(0,1fr) minmax(0,250px)}}
 @media (max-width:860px){.vk-tabs{display:flex;flex-wrap:wrap}.vk-tabs button{flex:1 1 auto}}
-@media (max-width:760px){.vk-row.pick{grid-template-columns:minmax(0,1fr)}}
+@media (max-width:760px){.vk-row.pick,.vk-row.end.many{grid-template-columns:minmax(0,1fr)}.vk-chip{height:auto;min-height:32px;padding:4px 8px;line-height:1.3;display:flex;align-items:center;white-space:normal}}
 .vk-ticks{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px}
 .vk-ticks>div{display:flex;align-items:center;justify-content:space-between;gap:10px;min-width:0;padding:6px 10px;border-radius:max(var(--sph-radius-sm,4px),3px);background:var(--sph-tile,rgba(0,0,0,.25))}
 .vk-ticks span{min-width:0;overflow-wrap:anywhere}

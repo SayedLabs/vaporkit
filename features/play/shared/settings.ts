@@ -208,15 +208,4 @@ export function onSettings(fn: (s: Settings) => void) {
 	listeners.add(fn);
 	return () => listeners.delete(fn);
 }
-/** Store countries to pick from, A to Z ("Automatic" is added in front by the settings page). */
-export const COUNTRIES: [string, string][] = (
-	[
-		['AR', 'Argentina'], ['AU', 'Australia'], ['BH', 'Bahrain'], ['BR', 'Brazil'], ['CA', 'Canada'], ['CL', 'Chile'], ['CN', 'China'],
-		['CO', 'Colombia'], ['EG', 'Egypt'], ['FR', 'France (Euro)'], ['DE', 'Germany (Euro)'], ['HK', 'Hong Kong'], ['IN', 'India'],
-		['ID', 'Indonesia'], ['IL', 'Israel'], ['IT', 'Italy (Euro)'], ['JP', 'Japan'], ['KZ', 'Kazakhstan'], ['KW', 'Kuwait'], ['MY', 'Malaysia'],
-		['MX', 'Mexico'], ['NL', 'Netherlands (Euro)'], ['NZ', 'New Zealand'], ['NO', 'Norway'], ['OM', 'Oman'], ['PK', 'Pakistan'], ['PE', 'Peru'],
-		['PH', 'Philippines'], ['PL', 'Poland'], ['QA', 'Qatar'], ['RU', 'Russia'], ['SA', 'Saudi Arabia'], ['SG', 'Singapore'], ['ZA', 'South Africa'],
-		['KR', 'South Korea'], ['ES', 'Spain (Euro)'], ['SE', 'Sweden (Euro)'], ['CH', 'Switzerland'], ['TW', 'Taiwan'], ['TH', 'Thailand'],
-		['TR', 'Turkey'], ['UA', 'Ukraine'], ['AE', 'United Arab Emirates'], ['GB', 'United Kingdom'], ['US', 'United States'], ['VN', 'Vietnam'],
-	] as [string, string][]
-).sort((a, b) => a[1].localeCompare(b[1], 'en'));
+export { COUNTRIES } from '../../price/shared/settings';

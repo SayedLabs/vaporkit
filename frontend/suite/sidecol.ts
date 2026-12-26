@@ -63,11 +63,12 @@ function measureInset(column: HTMLElement): number | undefined {
 
 /** A card is often there before Steam's panels: it gets their width as soon as one of them can be measured. */
 function fitSide(card: HTMLElement, column: HTMLElement) {
-	if (card.dataset.fit) return;
+	const n = Number(card.dataset.fit) || 0;
+	if (n > 20) return; // measured, or Steam has nothing to measure on this page
 	const inset = measureInset(column);
+	card.dataset.fit = inset === undefined ? `${n + 1}` : '99';
 	if (inset === undefined) return;
 	steamInset = inset;
-	card.dataset.fit = '1';
 	card.style.margin = `0 ${inset}px 18px`;
 }
 

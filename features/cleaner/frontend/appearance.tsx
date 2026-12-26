@@ -76,25 +76,27 @@ export const AppearanceSettings = ({ s, update, shared, checking }: { s: Setting
 	return (
 		<div>
 			<Field
-				label="Use the Vaporkit colours"
+				label="Same colours as the rest of Vaporkit"
 				description={
 					checking
 						? 'Checking the Vaporkit colours…'
-						: 'On: this panel uses the colours from Vaporkit → Colours & look, so everything looks the same. Off: pick colours below.'
+						: 'Uses the look from Vaporkit → Colours & look, so everything matches. Turn off to pick colours here.'
 				}
 				childrenLayout="inline"
 			>
 				<Toggle value={following} disabled={!shared} onChange={(v) => update({ ...s, lookShared: v })} />
 			</Field>
-			<Preview />
+			<Field label="Preview" childrenLayout="below">
+				<Preview />
+			</Field>
 			{!following && (
 				<>
 					<LookEditor look={look} set={setLook} />
-					<div style={{ display: 'flex', gap: 8, marginTop: 8 }}>
+					<Field label="Maintenance" description="Put these colours back to how they came." childrenLayout="below"><div style={{ display: 'flex', gap: 8 }}>
 						<ConfirmButton style={{ width: 'auto' }} onClick={() => setLook({ ...DEFAULT_LOOK })}>
 							Reset this look
 						</ConfirmButton>
-					</div>
+					</div></Field>
 				</>
 			)}
 		</div>

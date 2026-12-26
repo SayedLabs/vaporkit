@@ -57,9 +57,9 @@ const SettingsTab = ({ s, update, lib }: { s: Settings; update: (n: Settings) =>
 					<div style={{ opacity: 0.6, fontSize: 12 }}>None yet.</div>
 				)}
 			</Field>
-			<Field label="Maintenance" childrenLayout="below">
+			<Field label="Maintenance" description="Put these settings back to how they came. Your Keep list is kept." childrenLayout="below">
 				<ConfirmButton style={{ width: 'auto' }} onClick={() => update({ ...DEFAULT_SETTINGS, keep: s.keep, theme: s.theme, lookShared: s.lookShared })}>
-					Reset settings (keeps your Keep list)
+					Reset settings
 				</ConfirmButton>
 			</Field>
 			<div style={{ opacity: 0.6, fontSize: 12, marginTop: 10 }}>

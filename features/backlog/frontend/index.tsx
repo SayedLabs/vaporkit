@@ -810,7 +810,7 @@ const StatusColors = ({ setMsg }: MsgProps) => {
 					}
 				/>
 			))}
-			<div style={{ display: 'flex', gap: 8, marginTop: 8 }}>
+			<div style={{ display: 'flex', gap: 8 }}>
 				<DialogButton style={auto} disabled={!changed} onClick={() => save({})}>
 					Reset all status colours
 				</DialogButton>
@@ -857,11 +857,11 @@ const LookTab = ({ setMsg }: MsgProps) => {
 			{s.lookFrom === 'own' || !shared ? (
 				<>
 					<LookEditor look={s.look} set={setLook} />
-					<div style={{ display: 'flex', gap: 8, marginTop: 8 }}>
+					<Field label="Maintenance" description="Put these colours back to how they came." childrenLayout="below"><div style={{ display: 'flex', gap: 8 }}>
 						<ConfirmButton style={auto} onClick={() => setLook({ ...DEFAULT_LOOK })}>
 							Reset this look
 						</ConfirmButton>
-					</div>
+					</div></Field>
 				</>
 			) : null}
 			<div style={note}>

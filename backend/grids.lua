@@ -273,7 +273,7 @@ function sgDownload(url)
     if not allowed_image(url) then return '{"error":"blocked"}' end
     seq = seq + 1
     local tmp = fs.join(data_dir(), "dl-" .. tostring(seq) .. ".tmp")
-    local ok, res, err = pcall(http.download, url, tmp)
+    local ok, res, err = pcall(http.download, url, tmp, { timeout = 20 })
     if not ok or not res then
         pcall(fs.remove, tmp)
         return '{"error":"net"}'
@@ -624,7 +624,7 @@ function sgIconSet(account, appid, hash, source, ref, shortcut)
         if not allowed_image(ref) then return '{"error":"blocked"}' end
         seq = seq + 1
         local tmp = fs.join(data_dir(), "dl-" .. tostring(seq) .. ".tmp")
-        local ok, res = pcall(http.download, ref, tmp)
+        local ok, res = pcall(http.download, ref, tmp, { timeout = 20 })
         if not ok or not res or res.status ~= 200 then pcall(fs.remove, tmp) return '{"error":"net"}' end
         bytes = read_bin(tmp)
         pcall(fs.remove, tmp)

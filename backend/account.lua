@@ -21,8 +21,11 @@ local function join_all(root, id) return fs.join(fs.join(root, "accounts"), id) 
 --- The folder for this account's files inside a feature's folder (made when missing), nil while nobody is known.
 function M.dir(root)
     if not current then return nil end
-    if owner then return root end
     local dir = join_all(root, current)
+    -- (an account that already has its own folder here keeps it, whatever the data_owner file says now)
+    local seen = false
+    pcall(function() seen = fs.exists(dir) end)
+    if owner and not seen then return root end
     pcall(fs.create_directories, dir)
     return dir
 end
@@ -47,7 +50,8 @@ local function owns(id)
     if type(text) ~= "string" or text == "ERR" then return nil end
     local who = text:match('"id:(7656119%d+)"')
     if who then return who == id end
-    if dataWrite("data_owner", '{"id":"id:' .. id .. '"}') ~= true then return nil end
+    -- can't be written down (full disk): still this account's for now, and asked again at the next start
+    dataWrite("data_owner", '{"id":"id:' .. id .. '"}')
     return true
 end
 

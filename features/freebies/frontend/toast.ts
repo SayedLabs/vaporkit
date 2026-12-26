@@ -83,7 +83,7 @@ function draw(doc: Document, items: Item[], theme: Parameters<typeof applyTheme>
 		told();
 		el.remove();
 	});
-	const side = 'flex:none;box-sizing:border-box;width:72px;text-align:center;padding:4px 0;border-radius:var(--sph-radius-sm,2px);font:inherit;font-size:12px;border:0;';
+	const side = 'flex:none;box-sizing:border-box;min-width:72px;min-height:26px;text-align:center;padding:2px 8px;border-radius:max(var(--sph-radius-sm,4px),3px);font:inherit;font-size:12px;border:0;';
 	// offers first: they are what the user can act on
 	for (const i of [...items].sort((a, b) => Number(a.status === 'claimed') - Number(b.status === 'claimed')).slice(0, MAX_ROWS)) {
 		const row = add(el, 'display:flex;gap:8px;align-items:center;padding:3px 0');

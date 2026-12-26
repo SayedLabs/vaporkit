@@ -129,7 +129,7 @@ export const RatingsSettings = () => {
 				/>
 			</Field>
 
-			<Field label="Maintenance" childrenLayout="below">
+			<Field label="Maintenance" description="Load the ratings again, or put these settings back to how they came." childrenLayout="below">
 				<div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
 					<DialogButton style={{ width: 'auto' }} onClick={() => backend.clearRatingsCache().then(() => { clearRatingsMemory(); setMsg('Cache cleared.'); })}>
 						Clear cached ratings

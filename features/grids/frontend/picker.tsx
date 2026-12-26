@@ -62,9 +62,9 @@ const CSS = `
 .${ID}-tag{font-size:10.5px;padding:1px 7px;border-radius:999px;background:var(--sph-fill,rgba(255,255,255,.06));color:var(--sph-muted,#8f98a0)}
 .${ID}-tag.on{background:color-mix(in srgb,var(--sph-accent,#1a9fff) 18%,transparent);color:var(--sph-accent,#1a9fff)}
 .${ID}-grow{flex:1}
-.${ID}-btn{all:unset;box-sizing:border-box;display:inline-flex;align-items:center;justify-content:center;gap:6px;height:32px;padding:0 12px;border-radius:var(--rs);cursor:pointer;background:var(--sph-fill,rgba(255,255,255,.08));border:1px solid var(--b);color:var(--sph-strong,#fff);font-size:13px;white-space:nowrap;text-align:center}
+.${ID}-btn{all:unset;box-sizing:border-box;display:inline-flex;align-items:center;justify-content:center;gap:6px;min-height:32px;padding:4px 12px;border-radius:max(var(--sph-radius-sm,4px),3px);cursor:pointer;background:var(--sph-fill,rgba(255,255,255,.08));box-shadow:inset 0 0 0 1px var(--b);color:var(--sph-strong,#fff);font-size:13px;line-height:1.3;text-align:center}
 .${ID}-btn:hover{background:var(--sph-hover,rgba(255,255,255,.14))}
-.${ID}-btn.pri{background:var(--sph-accent,#1a9fff);color:var(--sph-accent-ink,#fff);border-color:transparent;font-weight:600}
+.${ID}-btn.pri{background:var(--sph-accent,#1a9fff);color:var(--sph-accent-ink,#fff);box-shadow:none}
 .${ID}-btn.pri:hover{filter:brightness(1.08)}
 .${ID}-btn[disabled]{opacity:.45;cursor:default;filter:none}
 .${ID}-btn.w{width:100%}
@@ -82,7 +82,7 @@ const CSS = `
 .${ID}-seg button[aria-pressed=true]{background:var(--sph-accent,#1a9fff);color:var(--sph-accent-ink,#fff)}
 .${ID}-sel{height:32px;padding:0 8px;border-radius:var(--rs);background:var(--sph-tile,rgba(0,0,0,.25));color:var(--sph-strong,#fff);border:1px solid var(--b);font-family:inherit;font-size:12.5px;outline:none}
 .${ID}-sel option{background:var(--sph-bg,#1b222c);color:var(--sph-strong,#fff)}
-.${ID}-btn.on{border-color:var(--sph-accent,#1a9fff);box-shadow:inset 0 0 0 1px var(--sph-accent,#1a9fff);font-weight:600}
+.${ID}-btn.on{box-shadow:inset 0 0 0 1px var(--sph-accent,#1a9fff);font-weight:600}
 .${ID}-filters{display:grid;grid-template-columns:repeat(auto-fit,minmax(100px,1fr));align-items:end;background:var(--sph-fill,rgba(255,255,255,.03))}
 .${ID}-filters label{display:flex;flex-direction:column;gap:4px;min-width:0}
 .${ID}-filters label span{color:var(--sph-muted,#8f98a0);font-size:11px;letter-spacing:.4px;text-transform:uppercase}

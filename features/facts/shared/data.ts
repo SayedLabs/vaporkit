@@ -36,7 +36,10 @@ const parse = (v: unknown): any => {
 const down = new Map<string, number>();
 const DOWN = 5 * 60000;
 /** The connection is back: ask every site again. */
-export const askAgain = () => down.clear();
+export const askAgain = () => {
+	down.clear();
+	for (const [id, f] of memory) if (f.errors?.length) memory.delete(id);
+};
 
 /** GET a JSON address. `missing` (404) is an answer too: the site has nothing about this game. */
 async function get(url: string): Promise<{ missing: boolean; json: any }> {
