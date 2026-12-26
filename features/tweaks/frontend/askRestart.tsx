@@ -9,12 +9,13 @@ let open: { close?: () => void } | undefined;
 
 // Steam's question window is always left to right
 const line = (t: string) => (rtlText() ? <div dir="rtl">{t}</div> : t);
+const mark = (t: string) => (rtlText() ? `\u2067${t}\u2069` : t);
 const Ask = ({ game, end }: { game?: string; end: (go: boolean) => void }) => (
 	<ConfirmModal
 		strTitle={line(tr('Restart Steam?'))}
 		strDescription={line(game ? tr(`${game} is running and will be closed. Save your game first.`) : tr('Steam closes and opens again by itself.'))}
-		strOKButtonText={tr('Restart Steam')}
-		strCancelButtonText={tr('Cancel')}
+		strOKButtonText={mark(tr('Restart Steam'))}
+		strCancelButtonText={mark(tr('Cancel'))}
 		onOK={() => end(true)}
 		onCancel={() => end(false)}
 		closeModal={() => end(false)}

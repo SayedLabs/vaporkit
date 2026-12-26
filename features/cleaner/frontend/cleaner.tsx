@@ -146,8 +146,17 @@ export const Cleaner = ({ s, update, lib, error, busy, reload, view, setView }: 
 		if (ask) yes.current?.querySelector('button')?.focus();
 	}, [ask]);
 	const asked = useRef(0);
+	/** why Steam can't remove one of these now */
+	const refusal = (games: Game[]) => {
+		const running = games.find((g) => isRunning(g.appid));
+		if (running) return `${running.name} is running. Close it first.`;
+		const blocked = games.find((g) => isBlocked(g.appid));
+		return blocked ? `${blocked.name} is locked by parental controls, so Steam won't uninstall it.` : '';
+	};
 	const remove = (games: Game[]) => {
 		if (!canUninstall()) return setNote("This Steam version doesn't let Vaporkit uninstall games. Uninstall them from your Library.");
+		const no = refusal(games);
+		if (no) return setNote(no);
 		setNote('');
 		asked.current = Date.now();
 		setAsk(games);
@@ -160,10 +169,9 @@ export const Cleaner = ({ s, update, lib, error, busy, reload, view, setView }: 
 		if (Date.now() - asked.current < SLIP) return; // the second half of a double click
 		const games = ask ?? [];
 		setAsk(undefined);
-		const running = games.find((g) => isRunning(g.appid));
-		if (running) return setNote(`${running.name} is running. Close it first.`);
-		const blocked = games.find((g) => isBlocked(g.appid));
-		if (blocked) return setNote(`${blocked.name} is locked by parental controls, so Steam won't uninstall it.`);
+		// (a game can have been started while the question was open)
+		const no = refusal(games);
+		if (no) return setNote(no);
 		if (!startRemoval(games.map((g) => ({ appid: g.appid, name: g.name, bytes: size(g, s), folder: g.folder })))) return setNote("This Steam version doesn't let Vaporkit uninstall games. Uninstall them from your Library.");
 		setSel(new Set([...view.sel].filter((id) => !games.some((g) => g.appid === id))));
 	};

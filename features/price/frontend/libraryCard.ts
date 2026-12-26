@@ -2,7 +2,7 @@
 // Three kinds of spots: inside Steam's own info bar, in the right column, or on the header image.
 // Read-only on Steam's UI: it only adds one element and never hooks Steam's windows.
 import { heroContainer } from '../../../frontend/suite/hero';
-import { keyClicks, sideBefore, sideCardCss, sideColumn } from '../../../frontend/suite/sidecol';
+import { keepSidePlace, keyClicks, sideBefore, sideCardCss, sideColumn } from '../../../frontend/suite/sidecol';
 import { playSectionClasses } from 'millennium';
 import { pagePlayBar } from '../../../frontend/suite/gamestat';
 import { asObject, loadRatings, loadSettings, RatingsData } from '../shared/ratings/sources';
@@ -272,6 +272,8 @@ function render(d: RatingsData | undefined, mine: number | undefined, s: LibSett
 }
 
 let theme: Theme = DEFAULT_THEME;
+/** height of the last finished card in the right column */
+let sideHeight = 0;
 let current = 0;
 let busy = false;
 /** which update() holds `busy` (so a finished older one can't release a newer one's hold) */
@@ -339,6 +341,7 @@ async function update(s: LibSettings, cacheHours = 24) {
 		existing = null;
 	}
 	if (existing && existing.isConnected && Number(existing.dataset.app) === appid && existing.dataset.place === s.placement) {
+		if (existing.classList.contains('lc-side')) keepSidePlace(existing, s.placement === 'sideBottom');
 		// other stats join the bar a moment later (players, size on disk): is there still room?
 		if (s.placement === 'playbar' && Date.now() - Number(existing.dataset.born) < 15000) leaveBarIfFull(doc, existing, key);
 		return;
@@ -400,7 +403,6 @@ async function update(s: LibSettings, cacheHours = 24) {
 		card.dataset.born = String(Date.now());
 		card.dataset.vw = String(doc.documentElement.clientWidth);
 		applyTheme(doc, theme, card, 'library');
-		const mine0 = await loadMine(appid);
 		let spot = spots[0];
 		let gone = false;
 		for (const sp of spots) {
@@ -424,7 +426,9 @@ async function update(s: LibSettings, cacheHours = 24) {
 				if (names?.height && names.top >= box.top && names.bottom < box.top + box.height / 2) card.style.top = `${Math.round(names.bottom - box.top + 10)}px`;
 			}
 			if (sp.kind === 'side' && sp.inset) card.style.margin = `0 ${sp.inset}px 18px`;
-			card.innerHTML = render(undefined, mine0, s, sp.kind);
+			// as tall as the last one, so the cards below it don't move when the ratings arrive
+			if (sp.kind === 'side' && sideHeight) card.style.minHeight = `${sideHeight}px`;
+			card.innerHTML = render(undefined, undefined, s, sp.kind);
 			sp.parent.insertBefore(card, sp.before && sp.before.parentNode === sp.parent ? sp.before : null);
 			const why = sp.kind === 'bar' ? shownInBar(doc, card) : undefined;
 			const r = card.getBoundingClientRect();
@@ -436,7 +440,7 @@ async function update(s: LibSettings, cacheHours = 24) {
 			card.remove();
 		}
 		if (!card.isConnected) {
-			// Steam drew the page again while the saved score was read: the new spot is there on the next pulse
+			// Steam drew the page again meanwhile: the new spot is there on the next pulse
 			if (gone || spots.some((sp) => !sp.parent.isConnected)) return;
 			// the bar gets a few more seconds
 			if (!full && barKey === key && Date.now() - barSince <= 4000) return void setTimeout(pulseNow, 1000);
@@ -448,7 +452,9 @@ async function update(s: LibSettings, cacheHours = 24) {
 		// the card is in place: the next pulse may handle another game while this one's ratings load
 		busy = false;
 		const kind = spot.kind;
-		let mine = mine0;
+		let mine: number | undefined;
+		/** you gave a score before the saved one was read */
+		let scored = false;
 		let data: RatingsData | undefined;
 		let done = false;
 		const draw = () => {
@@ -457,6 +463,10 @@ async function update(s: LibSettings, cacheHours = 24) {
 			card.innerHTML = html;
 			// nothing to show (no scores found and "Your score" off): no empty frame on the page
 			card.classList.toggle('lc-none', !html);
+			if (done && kind === 'side') {
+				card.style.minHeight = '';
+				if (html) sideHeight = Math.round(card.getBoundingClientRect().height);
+			}
 			if (kind === 'bar' && html) leaveBarIfFull(doc, card, key);
 		};
 		keyClicks(card);
@@ -515,11 +525,17 @@ async function update(s: LibSettings, cacheHours = 24) {
 				try {
 					await saveMine(appid, next);
 					mine = next;
+					scored = true;
 				} catch (err) {
 					diag('library', `score not saved: ${err}`);
 				}
 				draw();
 			});
+		});
+		void loadMine(appid).then((v) => {
+			if (scored || v === undefined) return;
+			mine = v;
+			draw();
 		});
 		// load in the background so the pulse isn't held up while slow sources answer (late answers are checked)
 		void (async () => {
