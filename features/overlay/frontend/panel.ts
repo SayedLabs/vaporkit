@@ -6,7 +6,7 @@ import { adopt, tr } from '../../../frontend/suite/i18n';
 import { blockedByOld, isOn } from '../../../frontend/suite/state';
 import { currentPrice } from '../../price/frontend/store';
 import { applyTheme, DEFAULT_THEME } from '../../price/shared/theme';
-import { Ach, AchResult, getGameAch } from '../../ach/shared/data';
+import { Ach, AchResult, getGameAch, hasGlobal } from '../../ach/shared/data';
 import { flush, getNote, getSaveState, getSettings as noteSettings, isLoaded, loadNotes, loadSettings, MAX_TEXT, onNotesChange, setLastTab, setText } from '../../notes/frontend/store';
 import type { TabId } from '../../notes/shared/settings';
 import { achRows, progressText, Show } from '../shared/list';
@@ -191,13 +191,15 @@ function draw(v: View) {
 }
 
 /** Ask Steam for the list again (each time the panel is shown: you may have unlocked something since). */
-function loadAch(v: View) {
+function loadAch(v: View, tries = 3) {
 	if (!tabsOf().some(([id]) => id === 'ach')) return;
 	getGameAch(v.appid, true)
 		.then((r) => {
 			// no answer now: keep the list shown before
 			if (r !== null || v.ach === 'wait') v.ach = r;
 			if (v.tab === 'ach') draw(v);
+			// Steam often has the % of players only a moment later
+			if (r && !hasGlobal(r) && tries > 0) setTimeout(() => v.panel?.isConnected && loadAch(v, tries - 1), 3000);
 		})
 		.catch(() => {});
 }

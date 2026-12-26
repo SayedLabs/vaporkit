@@ -1,7 +1,7 @@
 // The "Achievement helper" card on a game's page in the Steam Library (right column).
 // Read-only on Steam's UI: it adds one element and never hooks Steam's own code.
 import { effectiveLook, onSuiteLook } from '../../../frontend/suite/look';
-import { Ach, AchResult, achUrl, GameAch, gameName, getGameAch, loadGroups, guideUrl, knownTotal, openUrl, rememberProgress, watchAchievementChanges } from '../shared/data';
+import { Ach, AchResult, achUrl, GameAch, gameName, getGameAch, hasGlobal, loadGroups, guideUrl, knownTotal, openUrl, rememberProgress, watchAchievementChanges } from '../shared/data';
 import { LINKS, loadSettings, onSettings, saveSettings, SectionId, Settings, settingsUnread } from '../shared/settings';
 import { AchGroup, buildGroups, GROUP_SORTS, sortAch } from '../shared/groups';
 import { achPoints, fmtNum, POINTS_HELP, sumPoints } from '../shared/points';
@@ -174,8 +174,6 @@ const LIST_TITLES: Record<string, [string, string]> = {
 	recent: ['Latest unlocks', 'Unlocked'],
 };
 
-/** Steam has no global % for some games (new or no stats yet): then everything is 0. */
-const hasGlobal = (g: GameAch) => g.list.some((a) => a.global > 0);
 
 function listFor(id: SectionId, g: GameAch): Ach[] {
 	const locked = g.list.filter((a) => !a.done);
@@ -422,6 +420,22 @@ async function tick() {
 	if (current !== appid) diag('card', `app ${appid}: shown (${s.placement}, inset ${spot.inset})`);
 	current = appid;
 	rememberProgress(g).catch(() => {});
+	if (hasGlobal(g)) return;
+	// Steam often has the % of players only a moment after the page opened: look again a few times while the card is there
+	void (async () => {
+		for (const wait of [1500, 2500, 5000, 10000, 20000]) {
+			await new Promise((r) => setTimeout(r, wait));
+			if (!card.isConnected || my !== token || currentAppId() !== appid) return;
+			const n = await getGameAch(appid, true).catch(() => null);
+			if (!card.isConnected || my !== token || myLayout !== layoutGen) return;
+			if (!n || !hasGlobal(n)) continue;
+			g = n;
+			card.innerHTML = render(n, settings);
+			fillGroups(card, n);
+			rememberProgress(n).catch(() => {});
+			return;
+		}
+	})();
 }
 
 // pages being handled right now (one at a time per page; a different page may start meanwhile)

@@ -42,11 +42,11 @@ export const fmtNum = (n: number) => Math.round(n).toLocaleString('en-US');
 export type Entry = [number, number, number, number?, number?, number?, number?];
 
 /** Points of a saved entry, if they were counted for these numbers. */
-export function ptsOf(e: Entry | undefined, done: number, total: number): { pe: number; pt: number } | { np: true } | undefined {
+export function ptsOf(e: Entry | undefined, done: number, total: number): { pe: number; pt: number } | undefined {
 	if (!e || e.length < 7 || e[5] !== done || e[6] !== total) return undefined;
 	const pe = Number(e[3]);
 	const pt = Number(e[4]);
-	if (pt === 0) return { np: true }; // counted: no global % for this game
+	// (0 points, saved before 1.5.4: Steam had no global % at that moment, so it is counted again)
 	return Number.isFinite(pe) && Number.isFinite(pt) && pt > 0 ? { pe, pt } : undefined;
 }
 

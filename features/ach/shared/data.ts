@@ -64,6 +64,10 @@ function mapAch(a: any): Ach {
 /** undefined = the game has no achievements; null = Steam didn't answer (try again later). */
 export type AchResult = GameAch | undefined | null;
 
+/** Steam gave the % of players for this list. Its first answer for a game in a session often has 0 for everything; the
+ *  numbers come a moment later. (A few games never have them.) */
+export const hasGlobal = (g: GameAch) => g.list.some((a) => a.global > 0);
+
 // Only the last few games are kept in memory (full lists with names and icons).
 const cache = new Map<number, GameAch>();
 const CACHE_MAX = 3;
@@ -110,7 +114,7 @@ async function callList(name: 'GetFriendAchievementsForApp' | 'GetMyAchievements
  */
 export function getGameAch(appid: number, force = false, keep = true): Promise<AchResult> {
 	const c = cache.get(appid);
-	if (c && !force && Date.now() - c.at < FRESH_MS) return Promise.resolve(c);
+	if (c && !force && Date.now() - c.at < FRESH_MS && hasGlobal(c)) return Promise.resolve(c);
 	const running = inflight.get(appid);
 	if (running) return running;
 	let p: Promise<AchResult>;
@@ -324,7 +328,7 @@ export interface GameRow {
 	/** points earned / total, when counted for the current numbers */
 	pe?: number;
 	pt?: number;
-	/** counted, but Steam has no global % for this game (so no points) */
+	/** asked, but Steam has no global % for this game (so no points); only known for this session */
 	np?: boolean;
 }
 
@@ -557,10 +561,11 @@ async function scanInner(my: number, onUpdate: (s: ScanState) => void, refresh: 
 	persist();
 }
 
-/** Points of a full list, as a saved entry (0 / 0 = Steam has no global % for it); undefined when Steam gave only part of the list. */
+/** Points of a full list, as a saved entry; undefined when Steam gave only part of the list, or no global % (yet). */
 function withPoints(g: GameAch | undefined): Entry | undefined {
 	if (!g || g.list.length < g.total) return undefined;
-	const p = sumPoints(g.list) ?? { earned: 0, total: 0 };
+	const p = sumPoints(g.list);
+	if (!p) return undefined;
 	return [g.done, g.total, Date.now(), p.earned, p.total, g.done, g.total];
 }
 
@@ -628,7 +633,10 @@ export async function countPoints(rows: GameRow[], onUpdate: (s: PointsState) =>
 	try {
 		const disk = await loadSaved();
 		if (loadFailed) return;
-		const todo = rows.filter((r) => needsPoints(r)).sort((a, b) => b.played - a.played || b.done - a.done);
+		let todo = rows.filter((r) => needsPoints(r)).sort((a, b) => b.played - a.played || b.done - a.done);
+		// games whose list came without global %: looked at again at the end, twice, as Steam often has it by then
+		let again: GameRow[] = [];
+		let round = 0;
 		let counted = 0;
 		let n = 0;
 		let unsaved = false;
@@ -647,23 +655,34 @@ export async function countPoints(rows: GameRow[], onUpdate: (s: PointsState) =>
 			const a = await getGameAch(r.appid, false, false);
 			if (my !== gen) break;
 			const e = withPoints(a ?? undefined);
-			if (e && a) {
+			if (a && a.list.length >= a.total && !hasGlobal(a)) {
+				if (round < 2) again.push(r);
+				// not saved: "no global %" can also be Steam being slow, so it is asked again after a restart
+				else {
+					r.np = true;
+					pointsTried.add(r.appid);
+				}
+			} else if (e && a) {
 				(saved ?? disk)[r.appid] = e;
 				r.done = a.done;
 				r.total = a.total;
-				if (e[4]) {
-					r.pe = e[3];
-					r.pt = e[4];
-				} else r.np = true;
+				r.pe = e[3];
+				r.pt = e[4];
 				counted++;
 				unsaved = true;
 			} else pointsTried.add(r.appid);
 			if (++n % 8 === 0 || !todo.length) {
-				onUpdate({ left: todo.length, counted });
+				onUpdate({ left: todo.length + again.length, counted });
 				persist();
 				unsaved = false;
 			}
 			await sleep(150);
+			if (!todo.length && again.length && my === gen) {
+				await sleep(2500);
+				todo = again;
+				again = [];
+				round++;
+			}
 		}
 		if (my === gen) onUpdate({ left: 0, counted });
 		if (unsaved) persist(); // cancelled between saves: write what was counted before the list is freed
