@@ -275,7 +275,7 @@ function RestartButton({ wide }: { wide?: boolean }) {
 }
 
 const UPDATE_ERRORS: Record<UpdateError, string> = {
-	net: "GitHub couldn't be reached. Try again later.",
+	net: "GitHub couldn't be reached, or the connection is too slow. Try again later.",
 	none: 'There is no newer version right now.',
 	bad: "The download wasn't right, so nothing was changed. Try again later.",
 	page: "This version can't be installed from here. Get it from its page.",

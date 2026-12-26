@@ -2398,7 +2398,7 @@ const ar: Record<string, string> = {
 	"Vaporkit {0} is installed. Restart Steam to use it.": "ثُبّت Vaporkit {0}. أعد تشغيل Steam لاستخدامه.",
 	"You have {0}, the newest version.": "لديك {0}، وهو أحدث إصدار.",
 	"You have {0}.": "لديك {0}.",
-	"GitHub couldn't be reached. Try again later.": "تعذر الوصول إلى GitHub. حاول لاحقاً.",
+	"GitHub couldn't be reached, or the connection is too slow. Try again later.": "تعذر الوصول إلى GitHub أو الاتصال بطيء جداً. حاول لاحقاً.",
 	"This version can't be installed from here. Get it from its page.": "لا يمكن تثبيت هذا الإصدار من هنا. حمّله من صفحته.",
 	"No answer came, so it is not known if the update was installed. Restart Steam and look at the version here.": "لم يصل رد، فلا يُعرف هل ثُبّت التحديث. أعد تشغيل Steam ثم انظر إلى رقم الإصدار هنا.",
 	"There is no newer version right now.": "لا يوجد إصدار أحدث حالياً.",

@@ -59,7 +59,7 @@ export const DEFAULT_SETTINGS: Settings = {
 	exactTimes: false,
 	links: true,
 	cacheHours: 24,
-	lib: { placement: 'playbar', items: ITEMS.map((i) => ({ id: i.id, on: true })), colors: true, exactTimes: false, links: true },
+	lib: { placement: 'sideTop', items: ITEMS.map((i) => ({ id: i.id, on: true })), colors: true, exactTimes: false, links: true },
 };
 
 function normItems(raw: any): Settings['items'] {
@@ -88,8 +88,8 @@ export function normalizeSettings(raw: any): Settings {
 	const l: any = s.lib && typeof s.lib === 'object' ? s.lib : {};
 	// older versions had a single "library" corner setting
 	const old = (raw as any)?.library;
-	let placement = l.placement ?? old ?? 'playbar';
-	if (!LIB_PLACEMENTS.some(([id]) => id === placement)) placement = 'playbar';
+	let placement = l.placement ?? old ?? 'sideTop';
+	if (!LIB_PLACEMENTS.some(([id]) => id === placement)) placement = 'sideTop';
 	s.lib = { placement, items: normItems(l.items ?? s.items), colors: l.colors !== false, exactTimes: !!l.exactTimes, links: l.links !== false };
 	delete (s as any).library;
 	return s;

@@ -137,11 +137,13 @@ function barSpots(doc: Document): Spot[] {
 function noRoom(doc: Document, card: HTMLElement): string | undefined {
 	const row = card.parentElement;
 	if (!row) return undefined;
-	const mate = (Array.from(row.children) as HTMLElement[]).find((k) => k !== card && visible(k))?.getBoundingClientRect();
-	if (mate && card.getBoundingClientRect().top >= mate.bottom) return 'on a second line';
 	const bar = playBar(doc);
 	const over = () => {
 		let n = 0;
+		// anything on a second line (the card, or a stat it pushed down) is cut off
+		const rs = (Array.from(row.children) as HTMLElement[]).filter(visible).map((k) => k.getBoundingClientRect());
+		const line = Math.min(...rs.map((r) => r.bottom));
+		n += rs.filter((r) => r.top >= line).length * 100;
 		for (let e: HTMLElement | null = row; e; e = e === bar ? null : e.parentElement) n += Math.max(0, e.scrollWidth - e.clientWidth);
 		// next to Steam's stats instead of in them: those must not get squeezed either
 		for (const e of Array.from(row.children)) if (e !== card) n += Math.max(0, e.scrollWidth - e.clientWidth);
@@ -185,7 +187,7 @@ function sideSpot(doc: Document, bottom: boolean): Spot | undefined {
 
 /** Where the card goes when its own place can't be used: the right column covers nothing, the header picture is the last resort. */
 function elsewhere(doc: Document, appid: number, placement: LibPlacement): Spot | undefined {
-	const side = placement === 'playbar' ? sideSpot(doc, false) : undefined;
+	const side = sideSpot(doc, placement === 'sideBottom');
 	if (side) return { ...side, how: 'fallback' };
 	const hero = heroContainer(doc, appid);
 	return hero ? { parent: hero, before: null, kind: 'hero', how: 'fallback' } : undefined;
@@ -342,7 +344,12 @@ async function update(s: LibSettings, cacheHours = 24) {
 		if (s.placement === 'playbar' && Date.now() - Number(existing.dataset.born) < 15000) leaveBarIfFull(doc, existing, key);
 		return;
 	}
-	if (existing && existing.isConnected && Number(existing.dataset.app) === appid && existing.dataset.fallback === s.placement) return;
+	if (existing && existing.isConnected && Number(existing.dataset.app) === appid && existing.dataset.fallback === s.placement) {
+		// it covers part of the header picture there: the right column can still be drawn a little later
+		if (!existing.classList.contains('lc-hero') || Date.now() - Number(existing.dataset.born) > 30000 || !sideSpot(doc, false)) return;
+		cleanup(doc);
+		existing = null;
+	}
 	if (busy) return;
 	if (giveUpKey === key && Date.now() < giveUpUntil) return;
 	const full = barFull === `${key}:${doc.documentElement.clientWidth}:${cfg}`;
