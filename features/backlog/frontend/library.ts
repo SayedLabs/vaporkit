@@ -4,7 +4,7 @@
 //  - optional Steam collections, one per status,
 //  - optional "mark as Playing when the game starts".
 // Read-only on Steam's own UI: it adds its own elements and one stylesheet, and never hooks Steam windows.
-import { heroContainer } from '../../../frontend/suite/hero';
+import { heroContainer, heroHidden } from '../../../frontend/suite/hero';
 import { activeLook, getBacklog, isLoadFailed, getSaveError, getSettings, getVersion, load, setSharedLookFromTheme, setStatus, Status, STATUSES, statusLabel, subscribe, svg, fmtDate, updateSettings } from '../shared/backlog';
 import { lookCss, statusColors } from '../shared/theme';
 import { diag } from '../shared/diag';
@@ -420,7 +420,7 @@ function avoidOthers(el: HTMLElement) {
 	const hero = el.parentElement;
 	if (!hero) return;
 	const top = el.dataset.place?.startsWith('top');
-	let off = 16;
+	let off = 16 + (top ? 0 : heroHidden(el.ownerDocument, hero));
 	for (const card of Array.from(el.ownerDocument.querySelectorAll<HTMLElement>('#sph-lib-card.lc-hero,#sqn-pill,#sga-hero-btn'))) {
 		const a = card.getBoundingClientRect();
 		const b = el.getBoundingClientRect();

@@ -19,7 +19,8 @@ const PAGE = 30;
 const esc = (s: unknown) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]!);
 
 const CSS = `
-#${BTN}{display:flex;align-items:center;justify-content:center;min-width:40px;min-height:40px;cursor:pointer;color:var(--sph-strong);background:transparent;border:0;border-radius:var(--sph-radius-sm);padding:0;pointer-events:auto}
+#${BTN}{display:flex;align-items:center;justify-content:center;min-width:40px;min-height:40px;cursor:pointer;margin:2px 5px;color:#dfe3e6;background:#23262e;border:0;border-radius:2px;padding:0;pointer-events:auto}
+#${BTN} svg{width:25px;height:25px;margin-bottom:2px}
 #${BTN}:hover,#${BTN}[aria-expanded=true]{background:var(--sph-hover)}
 #${BTN}.fixed{position:fixed;right:24px;bottom:24px;z-index:9000;background:var(--sph-float);border:1px solid var(--sph-line)}
 #${ID}{position:fixed;top:96px;z-index:9001;width:380px;max-width:calc(100vw - 48px);max-height:calc(100vh - 220px);display:flex;flex-direction:column;box-sizing:border-box;pointer-events:auto;font:13px/1.45 "Motiva Sans",Arial,sans-serif;text-align:start;color:var(--sph-text);background:var(--sph-float);border:1px solid var(--sph-line);border-radius:max(var(--sph-radius),2px);box-shadow:0 12px 36px #000b;overflow:hidden}

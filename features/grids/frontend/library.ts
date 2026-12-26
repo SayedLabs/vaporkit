@@ -1,7 +1,7 @@
 // The Artwork button on a game's page in the Library (and double-click on the header picture).
 // Adds one small button and one style tag; never hooks Steam's windows. A cheap check every 1.5 s
 // notices when you open another game; nothing else runs in the background.
-import { heroContainer } from '../../../frontend/suite/hero';
+import { heroContainer, heroHidden, heroHosts, onTop } from '../../../frontend/suite/hero';
 import { getSettings, onChange } from './core';
 import { onPulse } from '../../../frontend/suite/pulse';
 import { currentPrice } from '../../price/frontend/store';
@@ -63,6 +63,15 @@ function onDbl(e: MouseEvent) {
 	if (appid) import('./picker').then((m) => m.openPicker(appid, 1));
 }
 
+let placedAt = 0;
+/** Keep it in the bottom-right corner of what you see of the picture, even when its parent is bigger. */
+function seat(doc: Document, hero: HTMLElement, b: HTMLElement) {
+	const hr = b.parentElement!.getBoundingClientRect();
+	const pr = hero.getBoundingClientRect();
+	b.style.right = `${Math.max(0, Math.round(hr.right - pr.right)) + 16}px`;
+	b.style.bottom = `${Math.max(0, Math.round(hr.bottom - pr.bottom)) + heroHidden(doc, hero) + 16}px`;
+}
+
 function place() {
 	if (stopped) return;
 	const doc = mainDocument();
@@ -76,7 +85,11 @@ function place() {
 		return;
 	}
 	// already done for this game: nothing to measure
-	if (lastApp === appid && heroEl?.isConnected && (want ? !!old?.isConnected : !old)) return;
+	if (lastApp === appid && heroEl?.isConnected && (want ? !!old?.isConnected : !old)) {
+		// (the play bar can come a moment later than the picture)
+		if (old && Date.now() - placedAt < 6000) seat(doc, heroEl, old);
+		return;
+	}
 	const hero = heroContainer(doc, appid);
 	if (!hero) return;
 	if (!doc.getElementById(`${BTN}-css`)) {
@@ -88,15 +101,6 @@ function place() {
 	old?.remove();
 	lastApp = appid;
 	heroEl = hero;
-	// The header picture sits in a scaled layer that Steam draws its logo box over, so anything inside it
-	// can't be clicked. The button goes on the first parent outside that layer.
-	let scaled: HTMLElement | null = null;
-	for (let el: HTMLElement | null = hero, i = 0; el && el !== doc.body && i < 6; el = el.parentElement, i++) {
-		const t = getComputedStyle(el).transform;
-		// a plain matrix(1, 0, 0, 1, 0, 0) changes nothing: only a real scale or 3D layer counts
-		if (t && t !== 'none' && !/^matrix\(1, 0, 0, 1, 0, 0\)$/.test(t)) scaled = el;
-	}
-	let host: HTMLElement = (scaled && scaled.parentElement !== doc.body ? scaled.parentElement : null) ?? hero;
 	if (want) {
 		// the suite's colours (Steam's own by default) reach the button through the theme variables
 		try {
@@ -117,43 +121,24 @@ function place() {
 			if (id) import('./picker').then((m) => m.openPicker(id, 0));
 		});
 		b.addEventListener('dblclick', (e) => e.stopPropagation());
-		const view = doc.defaultView;
+		// check with a real hit test that nothing covers it; if something does, go one parent up
+		const hosts = heroHosts(doc, hero);
 		const put = (h: HTMLElement) => {
-			const was = h.style.position;
 			if (getComputedStyle(h).position === 'static') h.style.position = 'relative';
-			// keep it in the picture's bottom-right corner even when the host is bigger than the picture
-			const hr = h.getBoundingClientRect();
-			const pr = hero.getBoundingClientRect();
-			b.style.right = `${Math.max(0, Math.round(hr.right - pr.right)) + 16}px`;
-			b.style.bottom = `${Math.max(0, Math.round(hr.bottom - pr.bottom)) + 16}px`;
 			h.appendChild(b);
-			const r = b.getBoundingClientRect();
-			const x = r.left + r.width / 2;
-			const y = r.top + r.height / 2;
-			// scrolled out of sight: nothing to test, keep this place
-			if (!view || x < 0 || y < 0 || x > view.innerWidth || y > view.innerHeight) return true;
-			const hit = doc.elementFromPoint(x, y);
-			if (hit && b.contains(hit)) return true;
+			seat(doc, hero, b);
+		};
+		const free = hosts.find((h) => {
+			const was = h.style.position;
+			put(h);
+			if (onTop(doc, b)) return true;
 			b.remove();
 			h.style.position = was;
 			return false;
-		};
-		// check with a real hit test that nothing covers it; if something does, go one parent up (at most 3)
-		let placed = put(host);
-		for (let i = 0; !placed && i < 3; i++) {
-			const up = host.parentElement;
-			if (!up || up === doc.body) break;
-			host = up;
-			placed = put(host);
-		}
-		// nothing passed (covered everywhere): use the first place anyway
-		if (!placed) {
-			host = (scaled && scaled.parentElement !== doc.body ? scaled.parentElement : null) ?? hero;
-			if (!put(host)) {
-				if (getComputedStyle(host).position === 'static') host.style.position = 'relative';
-				host.appendChild(b);
-			}
-		}
+		});
+		// covered everywhere: the first place anyway
+		if (!free) put(hosts[0] ?? hero);
+		placedAt = Date.now();
 	}
 	// one double-click listener per window (it checks it is on the header picture)
 	if (doc.body.dataset[MARK] !== '1') {

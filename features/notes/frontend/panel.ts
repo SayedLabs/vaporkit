@@ -572,7 +572,7 @@ function pillClear(doc: Document) {
 	const hero = el.parentElement;
 	const card = doc.getElementById('sph-lib-card');
 	let top = '';
-	if (card && hero.contains(card)) {
+	if (card?.classList.contains('lc-hero')) {
 		const c = card.getBoundingClientRect();
 		const h = hero.getBoundingClientRect();
 		if (c.left - h.left < 200 && c.top - h.top < 60) top = `${Math.round(c.bottom - h.top + 8)}px`;

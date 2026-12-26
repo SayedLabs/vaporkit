@@ -1,7 +1,7 @@
 // Ratings + HowLongToBeat (+ your own score) on a game's page in the Steam Library.
 // Three kinds of spots: inside Steam's own info bar, in the right column, or on the header image.
 // Read-only on Steam's UI: it only adds one element and never hooks Steam's windows.
-import { heroContainer } from '../../../frontend/suite/hero';
+import { heroContainer, heroHidden, heroHosts, onTop } from '../../../frontend/suite/hero';
 import { keepSidePlace, keyClicks, sideBefore, sideCardCss, sideColumn } from '../../../frontend/suite/sidecol';
 import { playSectionClasses } from 'millennium';
 import { pagePlayBar } from '../../../frontend/suite/gamestat';
@@ -192,6 +192,29 @@ function elsewhere(doc: Document, appid: number, placement: LibPlacement): Spot 
 	return hero ? { parent: hero, before: null, kind: 'hero', how: 'fallback' } : undefined;
 }
 
+/** Keep the card in its corner of what you see of the picture, clear of Steam's collection names and of the Artwork button. */
+function seatOnHero(doc: Document, hero: HTMLElement, card: HTMLElement) {
+	const place = card.dataset.place || 'topRight'; // (as a stand-in for another place: top right)
+	const box = card.parentElement!.getBoundingClientRect();
+	const pic = hero.getBoundingClientRect();
+	const top = place.startsWith('top');
+	const right = place.endsWith('Right');
+	let y = 16 + Math.max(0, top ? pic.top - box.top : box.bottom - pic.bottom + heroHidden(doc, hero));
+	if (top && right) {
+		const names = doc.querySelector('.YK98R-ezaSU-')?.getBoundingClientRect();
+		if (names?.height && names.top >= pic.top && names.bottom < pic.top + pic.height / 2) y = names.bottom - box.top + 10;
+	}
+	if (!top && right) {
+		const btn = doc.getElementById('sga-hero-btn')?.getBoundingClientRect();
+		if (btn?.height && btn.top > pic.top && btn.top < pic.bottom) y = box.bottom - btn.top + 8;
+	}
+	const x = 16 + Math.max(0, right ? box.right - pic.right : pic.left - box.left);
+	card.style.top = top ? `${Math.round(y)}px` : 'auto';
+	card.style.bottom = top ? 'auto' : `${Math.round(y)}px`;
+	card.style.right = right ? `${Math.round(x)}px` : 'auto';
+	card.style.left = right ? 'auto' : `${Math.round(x)}px`;
+}
+
 function findSpots(doc: Document, appid: number, placement: LibPlacement): Spot[] {
 	if (placement === 'playbar') return barSpots(doc);
 	if (placement === 'sideTop' || placement === 'sideBottom') {
@@ -342,6 +365,11 @@ async function update(s: LibSettings, cacheHours = 24) {
 	}
 	if (existing && existing.isConnected && Number(existing.dataset.app) === appid && existing.dataset.place === s.placement) {
 		if (existing.classList.contains('lc-side')) keepSidePlace(existing, s.placement === 'sideBottom');
+		// the play bar and the Artwork button can come a moment later than the picture
+		if (existing.classList.contains('lc-hero') && Date.now() - Number(existing.dataset.born) < 15000) {
+			const hero = heroContainer(doc, appid);
+			if (hero) seatOnHero(doc, hero, existing);
+		}
 		// other stats join the bar a moment later (players, size on disk): is there still room?
 		if (s.placement === 'playbar' && Date.now() - Number(existing.dataset.born) < 15000) leaveBarIfFull(doc, existing, key);
 		return;
@@ -414,22 +442,29 @@ async function update(s: LibSettings, cacheHours = 24) {
 			card.className = `sph-ui lc-${sp.kind}`;
 			card.removeAttribute('style');
 			if (sp.kind === 'hero') {
-				const pos = fb || !/^(top|bottom)/.test(s.placement) ? 'topRight' : s.placement;
-				card.style.top = pos.startsWith('top') ? '16px' : 'auto';
-				card.style.bottom = pos.startsWith('bottom') ? '16px' : 'auto';
-				card.style.right = pos.endsWith('Right') ? '16px' : 'auto';
-				card.style.left = pos.endsWith('Left') ? '16px' : 'auto';
-				if (getComputedStyle(sp.parent).position === 'static') sp.parent.style.position = 'relative';
-				// Steam writes the names of the game's collections at the top right of the picture
-				const names = pos === 'topRight' ? doc.querySelector('.YK98R-ezaSU-')?.getBoundingClientRect() : undefined;
-				const box = sp.parent.getBoundingClientRect();
-				if (names?.height && names.top >= box.top && names.bottom < box.top + box.height / 2) card.style.top = `${Math.round(names.bottom - box.top + 10)}px`;
+				card.innerHTML = render(undefined, undefined, s, sp.kind);
+				const hosts = heroHosts(doc, sp.parent);
+				const put = (h: HTMLElement) => {
+					if (getComputedStyle(h).position === 'static') h.style.position = 'relative';
+					h.appendChild(card);
+					seatOnHero(doc, sp.parent, card);
+				};
+				// Steam's logo box can lie over it: go one parent up until it can be clicked
+				const free = hosts.find((h) => {
+					const was = h.style.position;
+					put(h);
+					if (onTop(doc, card) && Array.from(card.children).every((c) => onTop(doc, c))) return true;
+					card.remove();
+					h.style.position = was;
+					return false;
+				});
+				if (!free) put(hosts[0] ?? sp.parent);
 			}
 			if (sp.kind === 'side' && sp.inset) card.style.margin = `0 ${sp.inset}px 18px`;
 			// as tall as the last one, so the cards below it don't move when the ratings arrive
 			if (sp.kind === 'side' && sideHeight) card.style.minHeight = `${sideHeight}px`;
-			card.innerHTML = render(undefined, undefined, s, sp.kind);
-			sp.parent.insertBefore(card, sp.before && sp.before.parentNode === sp.parent ? sp.before : null);
+			if (sp.kind !== 'hero') card.innerHTML = render(undefined, undefined, s, sp.kind);
+			if (sp.kind !== 'hero') sp.parent.insertBefore(card, sp.before && sp.before.parentNode === sp.parent ? sp.before : null);
 			const why = sp.kind === 'bar' ? shownInBar(doc, card) : undefined;
 			const r = card.getBoundingClientRect();
 			diag('library', `app ${appid}: ${s.placement} -> ${sp.kind} via ${sp.how} in ${sp.parent.tagName}.${String(sp.parent.className).slice(0, 40)} rect ${Math.round(r.left)},${Math.round(r.top)} ${Math.round(r.width)}x${Math.round(r.height)} parent display=${getComputedStyle(sp.parent).display} ${why ? `NOT VISIBLE (${why})` : 'ok'}`);
