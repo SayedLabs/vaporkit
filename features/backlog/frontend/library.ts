@@ -567,6 +567,7 @@ async function doSync(): Promise<string> {
 	if (!cs || !as || !steamCollectionsReady()) return 'Steam collections are not ready yet. Try again in a moment.';
 	const b = getBacklog();
 	const ids = { ...getSettings().collectionIds };
+	const put = { ...getSettings().collectionApps };
 	let changed = 0;
 	let made = false;
 	for (const st of STATUSES) {
@@ -585,26 +586,45 @@ async function doSync(): Promise<string> {
 			await c.Save();
 			if (c.id) {
 				ids[st.id] = String(c.id);
+				put[c.id] = Array.from(want.keys());
 				made = true;
 			}
 			changed += want.size;
 			continue;
 		}
-		if (c.id && ids[st.id] !== String(c.id)) {
+		const known = !!c.id && ids[st.id] === String(c.id);
+		if (c.id && !known) {
 			ids[st.id] = String(c.id);
 			made = true;
 		}
 		const have = new Set(collectionIds(c));
 		const add = Array.from(want.keys()).filter((id) => !have.has(id)).map((id) => want.get(id));
-		const remove = Array.from(have).filter((id) => !want.has(id)).map((id) => as.GetAppOverviewByAppID?.(id)).filter(Boolean);
-		if (!add.length && !remove.length) continue;
+		// Steam shares collections between PCs, and another PC (or account) can have its own backlog in this one: only
+		// games this PC put there are taken out. (Before 1.5.4 that wasn't written down: then a collection known by its id is ours.)
+		const ours = new Set(put[c.id] ?? (known ? Array.from(have) : []));
+		const remove = Array.from(have).filter((id) => ours.has(id) && !want.has(id)).map((id) => as.GetAppOverviewByAppID?.(id)).filter(Boolean);
+		// (a game that should go but that Steam doesn't know right now stays ours, so the next run tries again)
+		const gone = new Set(remove.map((o: any) => o.appid));
+		const next = [...want.keys(), ...Array.from(have).filter((id) => ours.has(id) && !want.has(id) && !gone.has(id))];
+		const same = put[c.id]?.length === next.length && next.every((id) => ours.has(id));
+		if (!add.length && !remove.length) {
+			if (c.id && !same) {
+				put[c.id] = next;
+				made = true;
+			}
+			continue;
+		}
 		const dd = c.AsDragDropCollection?.();
 		if (!dd) throw new Error('this Steam version does not allow editing collections');
 		if (add.length) dd.AddApps(add);
 		if (remove.length) dd.RemoveApps(remove);
+		if (c.id) {
+			put[c.id] = next;
+			made = true;
+		}
 		changed += add.length + remove.length;
 	}
-	if (made) updateSettings({ ...getSettings(), collectionIds: ids });
+	if (made) updateSettings({ ...getSettings(), collectionIds: ids, collectionApps: put });
 	diag(`collections synced, ${changed} change(s)`);
 	return changed ? `Collections updated (${changed} change${changed === 1 ? '' : 's'}).` : 'Collections are already up to date.';
 }
@@ -625,7 +645,7 @@ export async function removeCollections(): Promise<string> {
 		else continue;
 		n++;
 	}
-	updateSettings({ ...getSettings(), collections: false, collectionIds: {} });
+	updateSettings({ ...getSettings(), collections: false, collectionIds: {}, collectionApps: {} });
 	return n ? `Removed ${n} backlog collection${n === 1 ? '' : 's'}. Your games and statuses are untouched.` : 'No backlog collections found.';
 }
 

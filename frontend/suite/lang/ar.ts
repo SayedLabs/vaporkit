@@ -2425,6 +2425,11 @@ const ar: Record<string, string> = {
 	"Restart Steam?": "إعادة تشغيل Steam؟",
 	"{0} is running and will be closed. Save your game first.": "{0} تعمل الآن وستُغلق. احفظ تقدمك أولاً.",
 	"Steam closes and opens again by itself.": "يُغلق Steam ثم يفتح من جديد تلقائياً.",
+	"Vaporkit's settings file was damaged, so the on/off choices started again. Your notes and other data are untouched.": "كان ملف إعدادات Vaporkit تالفاً، فبدأت خيارات التشغيل والإيقاف من جديد. ملاحظاتك وبياناتك الأخرى لم تتغير.",
+	"feature on": "ميزة مفعّلة",
+	"Showing {0} of {1} day": "المعروض {0} من {1} يوم",
+	"Saved \"{0}\" ({1} picture).": "حُفظت «{0}» ({1} صورة).",
+	"Your wishlist is empty.": "قائمة رغباتك فارغة.",
 };
 export default ar;
 
@@ -2449,6 +2454,14 @@ const PLURALS: [one: string, two: string, few: string, many: string][] = [
 	['جزء', 'جزأين', 'أجزاء', 'جزءاً'],
 	['قرص', 'قرصين', 'أقراص', 'قرصاً'],
 	['تقرير', 'تقريرين', 'تقارير', 'تقريراً'],
+	['إنجاز', 'إنجازين', 'إنجازات', 'إنجازاً'],
+	['مراجعة', 'مراجعتين', 'مراجعات', 'مراجعة'],
+	['مجموعة', 'مجموعتين', 'مجموعات', 'مجموعة'],
+	['واجهة', 'واجهتين', 'واجهات', 'واجهة'],
+	['سطر', 'سطرين', 'أسطر', 'سطراً'],
+	['حرف', 'حرفين', 'أحرف', 'حرفاً'],
+	['صف', 'صفين', 'صفوف', 'صفاً'],
+	['عملة', 'عملتين', 'عملات', 'عملة'],
 ];
 const COUNTED = new RegExp(`(^|[^\\d.,])(\\d[\\d.,]*) (${PLURALS.map((p) => p[0]).join('|')})(?![\\u0621-\\u065f])`, 'g');
 

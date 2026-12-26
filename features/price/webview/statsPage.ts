@@ -13,7 +13,7 @@ const ID = 'sph-stats';
 const esc = (s: unknown) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]!);
 const fmt = (n: number) => Math.round(n).toLocaleString('en-US');
 const hours = (min: number) => (min < 60 ? `${Math.round(min)}m` : `${fmt(min / 60)}h`);
-const day = (sec: number) => (sec ? new Date(sec * 1000).toLocaleDateString(undefined, { year: 'numeric', month: 'short', day: 'numeric' }) : '');
+const day = (sec: number) => (sec ? new Date(sec * 1000).toLocaleDateString('en-US', { year: 'numeric', month: 'short', day: 'numeric' }) : '');
 /** Everything spent, in one currency (the store's), when there is more than one: today's exchange rates. */
 interface Total {
 	cur: string;
@@ -73,7 +73,7 @@ function historyDate(s: string) {
 	const [day, mon] = /^\d/.test(m[1]) ? [Number(m[1]), m[2]] : [Number(m[2]), m[1]];
 	const month = MONTHS.indexOf(mon.toLowerCase());
 	if (month < 0 || day < 1 || day > 31) return s;
-	return new Date(Number(m[3]), month, day).toLocaleDateString(undefined, { day: 'numeric', month: 'short', year: 'numeric' });
+	return new Date(Number(m[3]), month, day).toLocaleDateString('en-US', { day: 'numeric', month: 'short', year: 'numeric' });
 }
 
 const CSS = `
@@ -100,7 +100,7 @@ const CSS = `
 #${ID} .ss-bar .ss-n{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 #${ID} .ss-bar .ss-t{height:10px;background:var(--sph-fill);border-radius:5px;overflow:hidden}
 #${ID} .ss-bar .ss-t i{display:block;height:100%;border-radius:5px;background:var(--sph-accent)}
-#${ID} .ss-bar .ss-r{text-align:right;color:var(--sph-strong);white-space:nowrap}
+#${ID} .ss-bar .ss-r{text-align:end;color:var(--sph-strong);white-space:nowrap}
 #${ID} .ss-rows div{display:flex;justify-content:space-between;padding:5px 0;border-bottom:1px solid var(--sph-line)}
 #${ID} .ss-rows div b{color:var(--sph-strong);font-weight:normal}
 #${ID} .ss-sep{border-top:1px solid var(--sph-line);margin:18px 0 14px}
@@ -159,11 +159,11 @@ function barList(items: { name: string; value: number; label: string; href?: str
 }
 
 function spendingCard(sp: Spending | undefined, status: string, total?: Total) {
-	let h = `<div class="ss-card" id="ss-spend"><h2>Money spent on Steam<span>${sp ? `${fmt(sp.rows)} transactions · ${esc(new Date(sp.at).toLocaleString(undefined, { day: 'numeric', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' }))}` : ''}</span></h2>`;
+	let h = `<div class="ss-card" id="ss-spend"><h2>Money spent on Steam<span>${sp ? `${fmt(sp.rows)} transactions · ${esc(new Date(sp.at).toLocaleString('en-US', { day: 'numeric', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' }))}` : ''}</span></h2>`;
 	if (!sp) return h + `<div class="ss-note">${esc(status || 'Adding up your purchase history…')}</div></div>`;
 	if (!sp.list.length) return h + `<div class="ss-note">No purchases found in your purchase history.</div></div>`;
 	if (total?.mixed)
-		h += `<div class="ss-k">Total spent, all currencies</div><div class="ss-big">≈ ${esc(amt(total.v, total.cur))}</div><div class="ss-note" style="margin:2px 0 14px">Converted with exchange rates from ${esc(total.at ? new Date(total.at).toLocaleDateString(undefined, { month: 'short', day: 'numeric' }) : 'today')}. Each currency on its own:</div>`;
+		h += `<div class="ss-k">Total spent, all currencies</div><div class="ss-big">≈ ${esc(amt(total.v, total.cur))}</div><div class="ss-note" style="margin:2px 0 14px">Converted with exchange rates from ${esc(total.at ? new Date(total.at).toLocaleDateString('en-US', { month: 'short', day: 'numeric' }) : 'today')}. Each currency on its own:</div>`;
 	// currencies with only wallet top-ups (gift cards from other regions…) have nothing spent to show
 	const spent = spentList(sp);
 	const shown = (spent.length ? spent : sp.list).slice(0, 3);
@@ -261,10 +261,11 @@ function wishValueHtml(v: WishState['value']) {
 
 function wishlistCard(st: WishState | undefined, s: Settings) {
 	if (!s.modules.wishlist) return '';
-	let h = `<div class="ss-card" id="ss-wishlist"><h2>Wishlist deals<span>${st ? `checked ${esc(new Date(st.at).toLocaleString(undefined, { day: 'numeric', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' }))} · ${st.total} games on your wishlist` : ''}</span></h2>`;
+	let h = `<div class="ss-card" id="ss-wishlist"><h2>Wishlist deals<span>${st ? `checked ${esc(new Date(st.at).toLocaleString('en-US', { day: 'numeric', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' }))} · ${st.total} games on your wishlist` : ''}</span></h2>`;
 	if (!st) return h + `<div class="ss-note">Not checked yet. Open Vaporkit settings → Wishlist Alerts → Check now.</div></div>`;
 	if (st.error) h += `<div class="ss-note" style="color:var(--sph-bad);margin-bottom:8px">${esc(st.error)}</div>`;
 	h += wishValueHtml(st.value);
+	if (!st.total && !st.error) return h + `<div class="ss-note">Your wishlist is empty.</div></div>`;
 	if (!st.deals.length) return h + `<div class="ss-note">Nothing on your wishlist is on sale right now.</div></div>`;
 	const row = (d: Deal) =>
 		`<a class="ss-g" href="https://store.steampowered.com/app/${d.appid}/"><img loading="lazy" src="${capsule(d.appid)}"><span class="ss-gn">${esc(d.name)}</span>` +
@@ -293,7 +294,7 @@ export async function mountStatsPage(settings: Settings) {
 		b.dataset.sphWin = 'stats';
 		b.href = '#sph-stats';
 		b.textContent = '📊 Account stats';
-		b.style.cssText = 'float:right;font-size:14px;background:var(--sph-accent-soft);color:var(--sph-accent);padding:6px 14px;border-radius:var(--sph-radius-sm);text-decoration:none;margin-top:4px';
+		b.style.cssText = 'float:inline-end;font-size:14px;background:var(--sph-accent-soft);color:var(--sph-accent);padding:6px 14px;border-radius:var(--sph-radius-sm);text-decoration:none;margin-top:4px';
 		head.appendChild(b);
 	}
 	const route = () => {
@@ -389,7 +390,7 @@ async function open(settings: Settings) {
 			(wantWish ? wishlistCard(wish, settings) : '') +
 			(showStats ? spendingCard(sp, status, totalOf(sp, storeCur, fx)) + libP.cards + backlogCard(lib, opts) : '') +
 			(!wantWish ? wishlistCard(wish, settings) : '') +
-			(showStats && lib ? `<div class="ss-note">Library data from ${esc(new Date(lib.at).toLocaleString(undefined, { day: 'numeric', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' }))}.</div>` : '') +
+			(showStats && lib ? `<div class="ss-note">Library data from ${esc(new Date(lib.at).toLocaleString('en-US', { day: 'numeric', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' }))}.</div>` : '') +
 			`</div>`;
 		root.scrollTop = scroll;
 	};

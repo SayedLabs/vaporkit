@@ -110,7 +110,7 @@ local function do_request(url, method, body)
     local opts = {
         method = (method == "POST") and "POST" or "GET",
         headers = { ["Accept"] = "application/json", ["Accept-Encoding"] = "identity" },
-        timeout = 20,
+        timeout = 12,
         follow_redirects = true,
         user_agent = "Vaporkit-Millennium/1.4",
     }
@@ -308,8 +308,11 @@ end
 function dataSet(name, json)
     json = tostring(json or "")
     if #json > 4000000 then return false end
-    utils.write_file(fs.join(store_dir(), safe_name(name) .. ".json"), json)
-    return true
+    if json:match("^%s*{") then return dataWrite(name, json) end
+    local path = fs.join(store_dir(), safe_name(name) .. ".json")
+    pcall(utils.write_file, path, json)
+    local ok, now = pcall(utils.read_file, path)
+    return ok and now == json
 end
 
 ---@ffi

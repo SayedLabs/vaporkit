@@ -54,6 +54,18 @@ function slGet()
 end
 
 ---@ffi
+--- After several failed reads: a settings file that can be read but is damaged, with no good copy, is set aside so
+--- Vaporkit can start again. A file that can't be read at all is left alone. True = set aside.
+---@return boolean
+function slAside()
+    local p = fs.join(dir(), "settings.json")
+    local v = read(p)
+    if type(v) ~= "string" or v == "" or complete(v) or complete(read(p .. ".bak")) then return false end
+    local ok, moved = pcall(fs.rename, p, fs.join(dir(), "settings.damaged-" .. tostring(os.time()) .. ".json"))
+    return ok and moved ~= false and read(p) == ""
+end
+
+---@ffi
 --- Save the suite settings JSON (temp file first, the previous good file kept as .bak).
 ---@param json string
 ---@return boolean

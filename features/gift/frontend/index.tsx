@@ -266,7 +266,7 @@ const GiftHistoryPage = () => {
 					scan.running
 						? scan.step
 						: data?.updated
-							? `Last updated: ${new Date(data.updated * 1000).toLocaleString(undefined, { day: 'numeric', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' })}`
+							? `Last updated: ${new Date(data.updated * 1000).toLocaleString('en-US', { day: 'numeric', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' })}`
 							: 'Press "Start scan". Your gift history is read in the background (it can take a minute). You can keep using Steam.'
 				}
 				childrenLayout="below"

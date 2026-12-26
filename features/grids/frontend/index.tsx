@@ -507,7 +507,7 @@ function Backups({ setMsg }: { setMsg: (m: string) => void }) {
 		setBusy('');
 		if (r.ok) {
 			setName('');
-			setMsg(`Saved "${nm}" (${r.count} pictures).`);
+			setMsg(`Saved "${nm}" (${r.count} picture${r.count === 1 ? '' : 's'}).`);
 		} else setMsg(BACKUP_ERR[r.error ?? ''] ?? "Couldn't make the backup.");
 		reload();
 	};

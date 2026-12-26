@@ -11,7 +11,7 @@ export function asObject<T = any>(v: unknown): T {
 export function giftDate(g: { ts?: number; date?: string }): string {
 	const t = g.ts ?? (g.date ? parseDate(g.date) : undefined);
 	if (t === undefined || !Number.isFinite(t)) return g.date || '';
-	return new Date(t).toLocaleDateString(undefined, { year: 'numeric', month: 'short', day: 'numeric' });
+	return new Date(t).toLocaleDateString('en-US', { year: 'numeric', month: 'short', day: 'numeric' });
 }
 
 export type Direction = 'received' | 'sent';

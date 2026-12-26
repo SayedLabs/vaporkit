@@ -1,9 +1,9 @@
 // Wishlist sale alerts: finds wishlist games that are on sale / at their lowest price.
 // One check = 1 wishlist request + 1-2 batched price requests (+ names for the deals only).
-import { asObject, itad, loadSettings, pub } from './sources';
+import { asObject, itad, listFor, loadSettings, pub, regionalUsd } from './sources';
 import { Settings } from './settings';
 import { be } from './net';
-import { convert, currencyFor, loadRates, Rates } from './regions';
+import { convert, countryCurrency, currencyFor, loadRates, Rates } from './regions';
 
 const STEAM_SHOP = 61;
 
@@ -63,6 +63,8 @@ export interface WishState {
 	/** appid -> the currency of its `notified` price (missing in states saved before 1.3.0) */
 	notifiedIn?: Record<string, string>;
 	error?: string;
+	/** the country has its own prices in US dollars, and they were used (since 1.5.4) */
+	regionalUsd?: boolean;
 	/** the store country isn't known yet (country "auto", store never opened): nothing was checked, try again soon */
 	noCountry?: boolean;
 	/** prices taken from the Steam store for the country, because the price source had none in its currency: for all or some games */
@@ -149,7 +151,8 @@ export function targetHit(price: number, currency: string, t: WishTarget, fx?: R
 const chunks = <T>(a: T[], n: number) => Array.from({ length: Math.ceil(a.length / n) }, (_, i) => a.slice(i * n, i * n + n));
 const amount = (m: any): number => (typeof m === 'number' ? m : Number(m?.amount));
 
-async function wishlistIds(): Promise<number[]> {
+/** The ids on the wishlist; undefined = it could not be read. */
+async function wishlistIds(): Promise<number[] | undefined> {
 	const sid = String((await be.getSteamId().catch(() => '')) || '').replace(/^id:/, '');
 	if (/^7656119\d{10}$/.test(sid)) {
 		try {
@@ -159,8 +162,9 @@ async function wishlistIds(): Promise<number[]> {
 		} catch {}
 	}
 	// Fallback: the list the store page saved (works with a private profile too).
+	// (it saves an empty list too: that is a wishlist with nothing on it)
 	const saved = await getData<{ ids: number[] }>('wishlist_ids');
-	return Array.isArray(saved?.ids) ? saved!.ids.filter((n) => Number(n) > 0) : [];
+	return Array.isArray(saved?.ids) ? saved!.ids.filter((n) => Number(n) > 0) : undefined;
 }
 
 type Price = { price: number; regular: number; cut: number; lowest?: number; currency: string };
@@ -198,7 +202,7 @@ async function pricesItad(ids: number[], country: string): Promise<Map<number, P
 	}
 	const out = new Map<number, Price>();
 	for (const part of chunks([...byItad.keys()], 200)) {
-		const r = await itad('/games/overview/v2', `country=${encodeURIComponent(country)}&shops=${STEAM_SHOP}`, part);
+		const r = await itad('/games/overview/v2', `country=${encodeURIComponent(listFor(country))}&shops=${STEAM_SHOP}`, part);
 		for (const p of r?.prices ?? []) {
 			const appid = byItad.get(p?.id);
 			const cur = p?.current;
@@ -218,7 +222,7 @@ async function pricesItad(ids: number[], country: string): Promise<Map<number, P
 async function pricesAugmented(ids: number[], country: string): Promise<Map<number, Price>> {
 	const out = new Map<number, Price>();
 	for (const part of chunks(ids, 100)) {
-		const r = await pub('https://api.augmentedsteam.com/prices/v2', { country, apps: part, subs: [], bundles: [], voucher: true, shops: [STEAM_SHOP] });
+		const r = await pub('https://api.augmentedsteam.com/prices/v2', { country: listFor(country), apps: part, subs: [], bundles: [], voucher: true, shops: [STEAM_SHOP] });
 		for (const id of part) {
 			const p = r?.prices?.[`app/${id}`];
 			const cur = p?.current;
@@ -256,8 +260,9 @@ async function steamPrices(ids: number[], country: string): Promise<Map<number, 
  *  Then Steam's own prices for that country are used, so the deals show what the store really charges; the
  *  lowest-ever price is scaled by the same ratio as the regular price, so "Lowest ever" still works. */
 async function localise(prices: Map<number, Price>, country: string): Promise<'all' | 'some' | undefined> {
-	const local = currencyFor(country);
-	if (!local || ![...prices.values()].some((p) => p.currency && p.currency !== local)) return undefined;
+	const local = currencyFor(country) ?? (await countryCurrency(country, prices.keys().next().value));
+	// (a country with its own prices in US dollars can't be told from the currency: its prices are always compared)
+	if (!local || (local !== 'USD' || country === 'US') && ![...prices.values()].some((p) => p.currency && p.currency !== local)) return undefined;
 	let steam: Map<number, { price: number; regular: number; cut: number }>;
 	try {
 		steam = await steamPrices([...prices.keys()], country);
@@ -267,7 +272,7 @@ async function localise(prices: Map<number, Price>, country: string): Promise<'a
 	let n = 0;
 	for (const [appid, p] of prices) {
 		const s = steam.get(appid);
-		if (!s || p.currency === local) continue;
+		if (!s || (p.currency === local && !regionalUsd(country, local, s.regular, p.regular))) continue;
 		n++;
 		const ratio = p.regular > 0 ? s.regular / p.regular : 0;
 		// at its lowest in the other currency = at its lowest here too (scaling and rounding would lose that)
@@ -371,13 +376,14 @@ export async function checkWishlist(): Promise<{ state: WishState; fresh: Deal[]
 		// (done before anything that can fail, so a failed check doesn't lose it)
 		for (const [id, t] of Object.entries(targets)) if (t.at && t.at > (prev?.at ?? 0)) delete base.notified[id];
 		const ids = await wishlistIds();
-		base.total = ids.length;
-		if (!ids.length) {
+		base.total = ids?.length ?? 0;
+		if (!ids) {
 			base.error = 'Could not read your wishlist. Open the Steam store once (any page) so the plugin can see it.';
-		} else {
+		} else if (ids.length) {
 			const prices = hasKey ? await pricesItad(ids, country) : await pricesAugmented(ids, country);
 			const localised = await localise(prices, country);
 			if (localised) base.localised = localised;
+			if (country !== 'US' && currencyFor(country) === 'USD') base.regionalUsd = true;
 			base.value = wishValue(prices.values(), ids.length);
 			const near = 1 + (s.nearLowPercent || 10) / 100;
 			// rates are only needed when a target was set in another currency than the prices came in
@@ -417,7 +423,8 @@ export async function checkWishlist(): Promise<{ state: WishState; fresh: Deal[]
 	for (const d of base.deals) {
 		if (base.notified[d.appid] === undefined) continue;
 		const old = legacy ? 'USD' : notifiedIn[d.appid];
-		if (old && d.currency && old !== d.currency) delete base.notified[d.appid];
+		// before 1.5.4 a country with its own prices in US dollars was told the prices of the United States
+		if ((old && d.currency && old !== d.currency) || (base.regionalUsd && !prev?.regionalUsd)) delete base.notified[d.appid];
 	}
 	const fresh = base.error ? [] : alerts.filter((d) => base.notified[d.appid] === undefined || d.price < base.notified[d.appid] - 0.01);
 	if (!base.error) {

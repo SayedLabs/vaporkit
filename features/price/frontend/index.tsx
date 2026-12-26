@@ -293,7 +293,7 @@ const WishlistSettings = ({ s, update, setMsg }: PageProps) => {
 			<Field
 				label="Last check"
 				description={
-					st ? `${new Date(st.at).toLocaleString(undefined, { day: 'numeric', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' })} · ${st.total} wishlist games · ${alerts.length} match your alert${st.error ? ` · ${st.error}` : ''}` : 'Not checked yet.'
+					st ? `${new Date(st.at).toLocaleString('en-US', { day: 'numeric', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' })} · ${st.total} wishlist games · ${alerts.length} match your alert${st.error ? ` · ${st.error}` : ''}` : 'Not checked yet.'
 				}
 				childrenLayout="below"
 			>

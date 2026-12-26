@@ -110,7 +110,7 @@ function ratingsFetch(url)
         method = "GET",
         headers = { ["Accept"] = "application/json", ["Accept-Encoding"] = "identity" },
         -- Game Facts is extra information: never hold the shared backend up for it
-        timeout = (url:match("appreviewhistogram") or url:match("protondb") or url:match("partnerevents")) and 5 or 20,
+        timeout = (url:match("appreviewhistogram") or url:match("protondb") or url:match("partnerevents")) and 5 or 12,
         follow_redirects = true,
         user_agent = "Vaporkit-Millennium/1.4",
     })

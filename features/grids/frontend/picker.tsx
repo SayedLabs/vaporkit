@@ -1,6 +1,7 @@
 // The artwork picker: a window over Steam for one game.
 // Left: the game, its SteamGridDB match and the four kinds of artwork. Middle: every picture SteamGridDB has.
 // Right: a big preview of the one you picked, with Apply. Loaded only when opened.
+import { trapTab } from '../../../frontend/suite/focus';
 import { memo, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Kind, KindFilters, KINDS, kindInfo, Motion, NO_FILTERS, normalizeFilters, SavedFilters, Sort, Tag } from '../shared/settings';
 import {
@@ -36,15 +37,15 @@ const svg = (d: string, size = 16) =>
 const Ico = ({ d, size }: { d: string; size?: number }) => <span className="ico" dangerouslySetInnerHTML={{ __html: svg(d, size) }} />;
 
 const CSS = `
-#${ID}-back{position:fixed;inset:0;z-index:9001;-webkit-app-region:no-drag;background:rgba(0,0,0,.62);display:flex;align-items:center;justify-content:center;font-family:"Motiva Sans",Arial,sans-serif;animation:${ID}-fade .14s ease-out}
+#${ID}-back{position:fixed;inset:0;z-index:9001;-webkit-app-region:no-drag;background:rgba(0,0,0,.6);display:flex;align-items:center;justify-content:center;font-family:"Motiva Sans",Arial,sans-serif;animation:${ID}-fade .14s ease-out}
 @keyframes ${ID}-fade{from{opacity:0}to{opacity:1}}
 #${ID}-win{--b:var(--sph-line,rgba(255,255,255,.09));--r:var(--sph-radius,8px);--rs:var(--sph-radius-sm,6px);width:min(1280px,calc(100vw - 40px));height:min(840px,calc(100vh - 40px));display:grid;grid-template-columns:264px minmax(0,1fr) 264px;
  background:var(--sph-page,#23262e);color:var(--sph-text,#dcdedf);border:1px solid var(--b);border-radius:max(var(--r),6px);box-shadow:0 24px 70px rgba(0,0,0,.65);overflow:hidden;font-size:13px;line-height:1.45}
 #${ID}-win *{box-sizing:border-box}
 #${ID}-win .ico{display:inline-flex;flex:none}
 .${ID}-side{display:flex;flex-direction:column;min-height:0;background:rgba(0,0,0,.22);padding:18px 14px 14px;gap:14px}
-.${ID}-side.l{border-right:1px solid var(--b)}
-.${ID}-side.r{border-left:1px solid var(--b)}
+.${ID}-side.l{border-inline-end:1px solid var(--b)}
+.${ID}-side.r{border-inline-start:1px solid var(--b)}
 .${ID}-cap{font-size:10.5px;font-weight:600;letter-spacing:1.4px;text-transform:uppercase;color:var(--sph-muted,#8f98a0);margin:0 4px 6px}
 .${ID}-game{padding:0 4px}
 .${ID}-game b{display:block;color:var(--sph-strong,#fff);font-size:17px;font-weight:600;line-height:1.25;overflow:hidden;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical}
@@ -61,7 +62,7 @@ const CSS = `
 .${ID}-tag{font-size:10.5px;padding:1px 7px;border-radius:999px;background:var(--sph-fill,rgba(255,255,255,.06));color:var(--sph-muted,#8f98a0)}
 .${ID}-tag.on{background:color-mix(in srgb,var(--sph-accent,#1a9fff) 18%,transparent);color:var(--sph-accent,#1a9fff)}
 .${ID}-grow{flex:1}
-.${ID}-btn{all:unset;box-sizing:border-box;display:inline-flex;align-items:center;justify-content:center;gap:6px;height:32px;padding:0 12px;border-radius:var(--rs);cursor:pointer;background:var(--sph-fill,rgba(255,255,255,.08));border:1px solid var(--b);color:var(--sph-strong,#fff);font-size:12.5px;white-space:nowrap;text-align:center}
+.${ID}-btn{all:unset;box-sizing:border-box;display:inline-flex;align-items:center;justify-content:center;gap:6px;height:32px;padding:0 12px;border-radius:var(--rs);cursor:pointer;background:var(--sph-fill,rgba(255,255,255,.08));border:1px solid var(--b);color:var(--sph-strong,#fff);font-size:13px;white-space:nowrap;text-align:center}
 .${ID}-btn:hover{background:var(--sph-hover,rgba(255,255,255,.14))}
 .${ID}-btn.pri{background:var(--sph-accent,#1a9fff);color:var(--sph-accent-ink,#fff);border-color:transparent;font-weight:600}
 .${ID}-btn.pri:hover{filter:brightness(1.08)}
@@ -80,7 +81,7 @@ const CSS = `
 .${ID}-seg button:hover{color:var(--sph-strong,#fff)}
 .${ID}-seg button[aria-pressed=true]{background:var(--sph-accent,#1a9fff);color:var(--sph-accent-ink,#fff)}
 .${ID}-sel{height:32px;padding:0 8px;border-radius:var(--rs);background:var(--sph-tile,rgba(0,0,0,.25));color:var(--sph-strong,#fff);border:1px solid var(--b);font-family:inherit;font-size:12.5px;outline:none}
-.${ID}-sel option{background:#1b222c;color:#fff}
+.${ID}-sel option{background:var(--sph-bg,#1b222c);color:var(--sph-strong,#fff)}
 .${ID}-btn.on{border-color:var(--sph-accent,#1a9fff);box-shadow:inset 0 0 0 1px var(--sph-accent,#1a9fff);font-weight:600}
 .${ID}-filters{display:grid;grid-template-columns:repeat(auto-fit,minmax(100px,1fr));align-items:end;background:var(--sph-fill,rgba(255,255,255,.03))}
 .${ID}-filters label{display:flex;flex-direction:column;gap:4px;min-width:0}
@@ -90,7 +91,7 @@ const CSS = `
 .${ID}-sel:focus-visible{outline:2px solid var(--sph-accent,#1a9fff);outline-offset:2px}
 .${ID}-in{flex:1;min-width:0;height:36px;padding:0 12px;border-radius:var(--rs);background:var(--sph-tile,rgba(0,0,0,.25));color:var(--sph-strong,#fff);border:1px solid var(--b);font-family:inherit;font-size:14px;outline:none}
 .${ID}-in:focus{border-color:var(--sph-accent,#1a9fff)}
-.${ID}-count{margin-left:auto;color:var(--sph-muted,#8f98a0);font-size:12px}
+.${ID}-count{margin-inline-start:auto;color:var(--sph-muted,#8f98a0);font-size:12px}
 .${ID}-scroll{flex:1;overflow:auto;padding:16px 20px 24px}
 .${ID}-grid{display:grid;gap:12px}
 .${ID}-tile{all:unset;box-sizing:border-box;position:relative;display:block;border-radius:var(--rs);overflow:hidden;cursor:pointer;background:var(--sph-tile,rgba(0,0,0,.3));border:2px solid transparent;transition:border-color .12s,transform .12s}
@@ -99,8 +100,8 @@ const CSS = `
 .${ID}-tile img,.${ID}-tile video{display:block;width:100%;height:100%;object-fit:cover}
 .${ID}-tile.logo img,.${ID}-tile.logo video,.${ID}-pv.logo img,.${ID}-pv.logo video{object-fit:contain;padding:8%}
 .${ID}-checker{background-color:#1a1f27;background-image:linear-gradient(45deg,#232a34 25%,transparent 25%,transparent 75%,#232a34 75%),linear-gradient(45deg,#232a34 25%,transparent 25%,transparent 75%,#232a34 75%);background-size:16px 16px;background-position:0 0,8px 8px}
-.${ID}-badge{position:absolute;top:6px;left:6px;font-size:10px;font-weight:600;letter-spacing:.5px;padding:1px 6px;border-radius:4px;background:rgba(0,0,0,.7);color:#fff;text-transform:uppercase}
-.${ID}-badge.r{left:auto;right:6px}
+.${ID}-badge{position:absolute;top:6px;inset-inline-start:6px;font-size:10px;font-weight:600;letter-spacing:.5px;padding:1px 6px;border-radius:4px;background:rgba(0,0,0,.7);color:#fff;text-transform:uppercase}
+.${ID}-badge.r{inset-inline-start:auto;inset-inline-end:6px}
 .${ID}-meta{position:absolute;left:0;right:0;bottom:0;display:flex;justify-content:space-between;gap:6px;padding:14px 8px 6px;background:linear-gradient(transparent,rgba(0,0,0,.85));color:#fff;font-size:11px;opacity:0;transition:opacity .12s}
 .${ID}-tile:hover .${ID}-meta,.${ID}-tile[aria-selected=true] .${ID}-meta{opacity:1}
 .${ID}-meta span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
@@ -118,7 +119,7 @@ const CSS = `
 .${ID}-pvempty{display:flex;align-items:center;justify-content:center;text-align:center;padding:16px;color:var(--sph-muted,#8f98a0);font-size:12.5px}
 .${ID}-facts{display:grid;grid-template-columns:auto 1fr;gap:4px 12px;font-size:12.5px}
 .${ID}-facts dt{color:var(--sph-muted,#8f98a0)}
-.${ID}-facts dd{margin:0;color:var(--sph-strong,#fff);text-align:right;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.${ID}-facts dd{margin:0;color:var(--sph-strong,#fff);text-align:end;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .${ID}-chk{display:flex;align-items:center;gap:8px;margin-top:8px;font-size:12px;color:var(--sph-muted,#8f98a0);cursor:pointer}
 .${ID}-chk input{accent-color:var(--sph-accent,#1a9fff);margin:0}
 .${ID}-note{margin:4px 0 0;color:var(--sph-mid,#f5c542);font-size:12px}
@@ -1017,7 +1018,11 @@ export async function openPicker(appid: number, kind: Kind = 0) {
 		closePicker();
 	};
 	doc.addEventListener('keydown', onKey, true);
-	cleanup = () => doc.removeEventListener('keydown', onKey, true);
+	const freeTab = trapTab(back);
+	cleanup = () => {
+		doc.removeEventListener('keydown', onKey, true);
+		freeTab();
+	};
 	await Promise.all([loadSettings(), loadPrice().catch((): undefined => undefined)]);
 	if (my !== gen) return false; // closed or opened again meanwhile
 	applyTheme(doc, currentPrice()?.theme ?? DEFAULT_THEME);

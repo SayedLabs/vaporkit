@@ -281,12 +281,20 @@ async function firstRun(): Promise<SuiteSettings> {
 	return { v: 1, features, setupAt: Date.now(), migrated, header: true, millButtons: false, lang: 'en' };
 }
 
+/** the settings file was damaged and had no good copy: set aside, everything on/off starts again */
+let wasDamaged = false;
+export const settingsWereDamaged = () => wasDamaged;
+
 export async function boot() {
 	let raw: unknown = '';
 	for (let i = 0; i < 4; i++) {
 		raw = await backend.slGet().catch(() => 'ERR');
 		if (raw !== 'ERR') break;
 		await sleep(1500);
+	}
+	if (raw === 'ERR' && (await backend.slAside().catch(() => false)) === true) {
+		raw = '';
+		wasDamaged = true;
 	}
 	let o: any;
 	for (let i = 0; i < 3 && !o; i++) {

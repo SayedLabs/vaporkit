@@ -7,9 +7,40 @@
 Click the Vaporkit button at the top of Steam (next to your profile picture), or Millennium → Plugins → Vaporkit → **Open Vaporkit settings**. A full window opens over Steam with a sidebar: an Overview with every feature's on/off switch, a page per feature (with a search box), General, Colours & look, and Data & backups. Esc closes it.
 
 - Turning a feature on starts it right away. Turning one off stops it at once; a few older ones finish at the next start of Steam (the window then offers a restart button).
-- If a plugin that a feature replaces (Easy SteamGrid, Size on Disk, Player Count, Steam Librarian) is still turned on, that feature waits (shown as "Waiting"), so nothing appears twice.
+- If a plugin that a feature replaces (Easy SteamGrid, Size on Disk, Player Count, Steam Librarian, Profile Presets) is still turned on, that feature waits (shown as "Waiting"), so nothing appears twice.
 - **General** can also add Millennium's own two buttons (settings, plugins & themes) next to the Vaporkit button. That is off by default.
-- **Restart Steam** is in the Steam menu at the top left, just above Exit (Library Tweaks turns it off), and in Vaporkit → General. Both ask first and warn you when a game is running.
+- **Restart Steam** is in the Steam menu at the top left, just above Exit (a switch in Library Tweaks hides it), and in Vaporkit → General. Both ask first and warn you when a game is running.
+
+## Price History
+
+A box on every game's store page: the current price, the lowest ever, sale stats, player counts and other stores. Prices are the ones of your own country; choose another country, the order of the parts and where the box sits in Settings → Price History.
+
+- The **price chart** and the **sale stats** need a free key of your own: sign in at [isthereanydeal.com](https://isthereanydeal.com), open Settings → API Keys, register an app, and paste the key in Settings → Price History → IsThereAnyDeal API key. Everything else works without it.
+- When the price source has no list for your country, its lowest price and history are scaled to what Steam charges you. The line under the box then says "converted".
+
+## Region Price Compare
+
+A part of the price box: what the game and its editions cost in other Steam countries, converted to one currency with daily rates. Choose the countries in its settings page.
+
+## Ratings & HLTB
+
+Metacritic, OpenCritic and Steam reviews, HowLongToBeat times, and a score of your own (press it to change it). On store pages and on the game's Library page; each item can be hidden or moved.
+
+## Account Stats
+
+Opens from Settings → Account Stats, or from your purchase history page: what you spent on Steam per year, most played and never-played games. It is read from your own account pages when you open it, and kept on this PC.
+
+## Achievement Helper
+
+A card on the game's Library page: what is left, the easiest ones next, your rarest, and links to guides. **All games** opens a window with your progress in every game.
+
+## Game Quick Notes
+
+A notes box on the game's Library page, with a few tabs per game and simple formatting. Notes save by themselves while you type.
+
+## Player Count and Size on Disk
+
+Two small numbers next to Steam's own play time: how many people play right now, and the space the game takes. Size on Disk also measures non-Steam games.
 
 ## Library Load More
 
@@ -28,13 +59,13 @@ Custom covers, backgrounds, logos and wide covers from [SteamGridDB](https://www
 - Open a game in the Library and click **Artwork** on its header picture (or double-click the picture). Every picture SteamGridDB has is listed, page by page, with filters.
 - The game is matched by its Steam id; if it's wrong, **Wrong game?** searches SteamGridDB by name.
 - Every change keeps a copy of what it replaced: **Undo** and **Redo** in the picker, and a full list under Recent changes.
-- **Whole collections** fills a Steam collection in one go, and the whole run can be undone.
-- **Icons** too (PNG), written into Steam's own icon file. The original is kept and comes back with "Use Steam's"; a Steam update of the game can bring Steam's icon back.
+- **Whole collections** fills a Steam collection in one go, and the newest run can be undone as a whole.
+- **Icons** too (PNG), written into Steam's own icon file. For Steam games the original is kept and comes back with "Use Steam's" (a non-Steam game goes back to its program's own icon); a Steam update of the game can bring Steam's icon back.
 - **Auto artwork** (in the window and the right-click menu) and **All to Steam**, each undoable in one step.
 - **From my PC…** uses a PNG or JPEG of your own.
-- **Skip in collection runs**.
+- **Skip in collection runs** leaves that game alone when a whole collection is filled.
 - **Backups**: save every custom picture under a name and restore it later (a copy of the current state is saved first, and the restore can be undone).
-- **Header picture height**.
+- **Header picture height** makes the big picture on a game's page taller or shorter.
 - Filters in the picker: size, file type, and whether to hide, show or only show adult, joke and flashing pictures. Filters stay set (for every game, and after a restart) until you change them or press **Reset filters**. The API key box shows a green **Connected** once the key works.
 - A Steam collection, **SteamGrid art**, holds every game whose artwork was changed, so it can be picked from the Library's shelf menu (it can be turned off; those games then count as Uncategorized again).
 - **Compact shelf menu** makes the rows of the Library's shelf menu tighter so more fit without scrolling (off = Steam's own size).
@@ -87,14 +118,14 @@ Save the whole look of your Steam profile and switch between looks in one click:
 
 - Open your profile editor: **Profile Presets** is in its menu under Privacy Settings. Your profile page also gets a **Presets** button. Nothing of it runs on anyone else's profile.
 - **Apply** shows each part with "Same as now" or "Will change"; tick what to change. Your current look is kept as an automatic backup first, and Steam is checked afterwards.
-- Presets of the older Profile Presets plugin can be copied in with **Import** (its files are left as they are). Presets can be exported to a file to share; your SteamID, profile name and texts are left out.
+- Presets of the older Profile Presets plugin can be copied in with **Import** (its files are left as they are). Presets can be exported to a file to share; your SteamID, profile name and summary are left out. Text you wrote inside showcases is part of the look, so it goes along.
 - Presets live in `Steam\millennium-profile-presets\<your SteamID>\`; deleted and replaced ones go to its `trash` folder first.
 
 ## Your data
 
 Most features keep their data in their own folder under Steam (`Steam\millennium-price-history`, `millennium-quick-notes`, `millennium-backlog-tracker`, `millennium-playtime-insights`, and so on). The settings of Library Load More, Game Facts, In-game Overlay, Big Picture, and everything of Library Tweaks and Free to Keep Games, are in Steam's own storage. Nothing leaves your PC except the lookups listed under "What goes online" below.
 
-- Notes, backlog states and the gift history are stored per PC, not per Steam account: every Steam account used on the same PC sees the same ones.
+- Notes, backlog states and the gift history are stored per PC, not per Steam account: every Steam account used on the same PC sees the same ones. What you spent, your wishlist data, target prices and your own scores are kept apart for each account.
 - On a new install every feature is on, and so is a feature that an update adds; turn off what you don't want on the Overview page.
 - The on/off choices are kept in `Steam\millennium-sayedlabs-suite\settings.json`.
 
@@ -104,7 +135,7 @@ No account, no tracking, no server of the plugin's own. A feature that is off co
 
 | Service | When | What is sent |
 |---|---|---|
-| Steam (`store.steampowered.com`, `api.steampowered.com`, `steamcommunity.com`) | Prices, region prices, Steam reviews and Metacritic score, wishlist, account stats, gift history, achievements, player counts, playtime cost, library value, profile presets, recent reviews and update notes (Game Facts), free to keep games | App ids and your country; pages of your own account are read with your Steam sign-in, inside Steam |
+| Steam (`store.steampowered.com`, `api.steampowered.com`, `steamcommunity.com`) | Prices, region prices, Steam reviews and Metacritic score, wishlist, account stats, gift history, achievements, player counts, playtime cost, library value, profile presets, recent reviews and update notes (Game Facts), free to keep games | App ids and your country; pages of your own account are read with your Steam sign-in, which only ever goes to Steam; your wishlist is asked for with your SteamID |
 | Augmented Steam (`api.augmentedsteam.com`) | Price History and Wishlist Alerts without your own IsThereAnyDeal key; Ratings & HLTB (OpenCritic score and HowLongToBeat times come from here); game lengths in Backlog Tracker | App ids and your country |
 | IsThereAnyDeal (`api.isthereanydeal.com`) | Price history chart, sale stats, other stores and wishlist checks, only with your own API key | App ids, your country and your key |
 | `open.er-api.com` (if it fails: the `@fawazahmed0/currency-api` file on `cdn.jsdelivr.net`) | Daily exchange rates for Region Price Compare, converted prices and wishlist targets | Nothing about you |

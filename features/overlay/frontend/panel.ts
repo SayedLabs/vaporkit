@@ -58,6 +58,8 @@ interface View {
 	appid: number;
 	tab: 'notes' | 'ach';
 	note?: TabId;
+	/** you chose that tab here */
+	picked?: boolean;
 	show: Show;
 	shown: number;
 	/** hidden achievements you chose to see */
@@ -226,6 +228,7 @@ function openPanel(v: View) {
 		if (d.tab) v.tab = d.tab as View['tab'];
 		else if (d.note) {
 			v.note = d.note as TabId;
+			v.picked = true;
 			setLastTab(v.appid, v.note);
 		} else if (d.show) {
 			v.show = d.show as Show;
@@ -245,10 +248,27 @@ function openPanel(v: View) {
 	doc.getElementById(BTN)?.setAttribute('aria-expanded', 'true');
 	draw(v);
 	loadAch(v);
-	if (current().notes && usable('notes')) Promise.all([loadNotes(), loadSettings()]).then(() => v.panel === p && v.tab === 'notes' && !typing(v) && draw(v));
+	if (current().notes && usable('notes')) Promise.all([loadNotes(), loadSettings()]).then(() => {
+			// the first look was before the notes were read: choose the tab again, now that it is known which has text
+			if (v.panel !== p || v.tab !== 'notes' || typing(v)) return;
+			if (!v.picked) v.note = undefined;
+			draw(v);
+		});
 }
 
 const typing = (v: View) => v.doc.activeElement?.tagName === 'TEXTAREA' && !!v.panel?.contains(v.doc.activeElement);
+
+/** While the caret is in the box nothing is redrawn, but text changed in the Library meanwhile is still shown: typing on would bring the old text back. */
+function refresh(v: View) {
+	const t = v.panel?.querySelector('textarea');
+	const now = (v.note && getNote(v.appid)?.tabs[v.note]) ?? '';
+	if (t && v.note && isLoaded() && t.value !== now && (t.value.trim() || now.trim())) {
+		const at = Math.min(t.selectionStart, now.length);
+		t.value = now;
+		t.setSelectionRange(at, at);
+	}
+	status(v);
+}
 
 /** Put the button in the overlay's toolbar. True when it is there. */
 function mount(v: View, last: boolean): boolean {
@@ -320,6 +340,7 @@ function activated(pid: number, appid: number, active: boolean) {
 				adopt(doc.getElementById(BTN)); // the language may have changed since it was made
 				if (v.panel?.isConnected) {
 					if (!typing(v)) draw(v);
+					else if (v.tab === 'notes') refresh(v);
 					loadAch(v);
 				} else if (current().open) openPanel(v);
 				return;
@@ -347,7 +368,7 @@ export function startOverlay() {
 	stops = [
 		() => reg?.unregister?.(),
 		onSettings(redraw),
-		onNotesChange(() => views.forEach((v) => v.panel?.isConnected && v.tab === 'notes' && (typing(v) ? status(v) : draw(v)))),
+		onNotesChange(() => views.forEach((v) => v.panel?.isConnected && v.tab === 'notes' && (typing(v) ? refresh(v) : draw(v)))),
 	];
 }
 

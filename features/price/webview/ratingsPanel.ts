@@ -14,10 +14,10 @@ const CSS = `
 #${BOX_ID} a{color:inherit;text-decoration:none}
 #${BOX_ID} .grh-h{display:flex;align-items:center;gap:8px;margin-bottom:12px;font-size:11px;letter-spacing:1.6px;text-transform:uppercase;color:var(--grh-accent);font-weight:bold}
 #${BOX_ID} .grh-h:before{content:"";width:6px;height:6px;border-radius:50%;background:var(--grh-accent);box-shadow:0 0 8px var(--grh-accent)}
-#${BOX_ID} .grh-h span{margin-left:auto;color:var(--grh-dim);letter-spacing:.3px;text-transform:none;font-weight:normal;cursor:pointer}
-#${BOX_ID} .grh-h span:hover{color:var(--sph-strong)}
-#${BOX_ID} .grh-rings{display:grid;grid-template-columns:repeat(auto-fit,minmax(62px,1fr));gap:8px 6px;margin-bottom:12px}
-#${BOX_ID} .grh-ring{display:flex;flex-direction:column;align-items:center;text-align:center;padding:4px 2px;border-radius:8px;transition:background .15s}
+#${BOX_ID} .grh-h .grh-reload{margin-inline-start:auto;border:0;background:none;padding:0 2px;font-family:inherit;font-size:inherit;color:var(--grh-dim);letter-spacing:.3px;text-transform:none;font-weight:normal;cursor:pointer}
+#${BOX_ID} .grh-h .grh-reload:hover{color:var(--sph-strong)}
+#${BOX_ID} .grh-rings{display:flex;flex-wrap:wrap;justify-content:center;gap:8px 6px;margin-bottom:12px}
+#${BOX_ID} .grh-ring{display:flex;flex-direction:column;align-items:center;text-align:center;flex:1 0 62px;max-width:96px;padding:4px 2px;border-radius:8px;transition:background .15s}
 #${BOX_ID} a.grh-ring:hover{background:var(--sph-fill)}
 #${BOX_ID} .grh-ring svg{width:58px;height:58px;display:block}
 #${BOX_ID} .grh-ring .grh-n{font-size:17px;font-weight:bold;fill:var(--sph-strong)}
@@ -30,7 +30,7 @@ const CSS = `
 #${BOX_ID} .grh-row .grh-k{font-size:12px;color:var(--grh-text);white-space:nowrap}
 #${BOX_ID} .grh-bar{height:8px;border-radius:4px;background:var(--sph-fill);overflow:hidden}
 #${BOX_ID} .grh-bar i{display:block;height:100%;border-radius:4px}
-#${BOX_ID} .grh-row .grh-v{font-size:13px;color:var(--sph-strong);font-weight:bold;min-width:44px;text-align:right}
+#${BOX_ID} .grh-row .grh-v{font-size:13px;color:var(--sph-strong);font-weight:bold;min-width:44px;text-align:end}
 #${BOX_ID} .grh-foot{color:var(--sph-faint);font-size:10px;margin-top:6px}
 #${BOX_ID} .grh-empty{color:var(--grh-dim);font-size:12px}
 #${BOX_ID}.grh-compact{padding:9px 10px;border-radius:8px}
@@ -38,8 +38,8 @@ const CSS = `
 #${BOX_ID} .grh-pills{display:flex;flex-wrap:wrap;gap:6px}
 #${BOX_ID} .grh-pill{display:inline-flex;align-items:center;gap:6px;background:var(--sph-fill);border:1px solid var(--sph-line);border-radius:999px;padding:3px 9px 3px 4px;font-size:12px;white-space:nowrap}
 #${BOX_ID} a.grh-pill:hover{background:var(--sph-hover)}
-#${BOX_ID} .grh-pill b{display:inline-block;min-width:26px;padding:1px 6px;border-radius:999px;color:#10161d;font-size:12px;text-align:center}
-#${BOX_ID} .grh-pill.grh-t{padding-left:9px}
+#${BOX_ID} .grh-pill b{display:inline-block;min-width:26px;padding:1px 6px;border-radius:999px;color:var(--sph-bg);font-size:12px;text-align:center}
+#${BOX_ID} .grh-pill.grh-t{padding-inline-start:9px}
 #${BOX_ID} .grh-pill.grh-t em{font-style:normal;color:var(--grh-dim)}
 #${BOX_ID} .grh-me{cursor:pointer}
 #${BOX_ID} .grh-me:hover{background:var(--sph-fill)}
@@ -312,7 +312,7 @@ function ring(r: RatingItem, s: Settings) {
 		`<svg viewBox="0 0 58 58"><circle cx="29" cy="29" r="24" fill="none" style="stroke:var(--sph-line)" stroke-width="5"/>` +
 		`<circle cx="29" cy="29" r="24" fill="none" style="stroke:${col}" stroke-width="5" stroke-linecap="round" stroke-dasharray="${((C * Math.min(100, r.sc.score)) / 100).toFixed(1)} ${C.toFixed(1)}" transform="rotate(-90 29 29)"/>` +
 		`<text class="grh-n" x="29" y="35" text-anchor="middle">${esc(r.shown)}</text></svg>`;
-	if (r.id === 'mine') return `<div class="grh-ring grh-me" title="Your own score">${svg}<div class="grh-l">${esc(r.name)}</div><div class="grh-s">${esc(r.sc.label)}</div></div>`;
+	if (r.id === 'mine') return `<div class="grh-ring grh-me" role="button" tabindex="0" title="Your own score">${svg}<div class="grh-l">${esc(r.name)}</div><div class="grh-s">${esc(r.sc.label)}</div></div>`;
 	return link(r.sc.url, s, 'grh-ring', `${svg}<div class="grh-l">${esc(r.name)}</div>${sub ? `<div class="grh-s">${esc(sub)}</div>` : ''}`, sub);
 }
 
@@ -326,7 +326,7 @@ function hltbUrl(d: RatingsData) {
 function renderRings(d: RatingsData, s: Settings) {
 	const rs = ratingItems(d, s);
 	const ts = timeItems(d, s);
-	let html = `<div class="grh-h">Ratings &amp; playtime<span class="grh-reload" title="Load again">↻</span></div>`;
+	let html = `<div class="grh-h">Ratings &amp; playtime<button type="button" class="grh-reload" title="Load again" aria-label="Load again">↻</button></div>`;
 	if (rs.length) html += `<div class="grh-rings">${rs.map((r) => ring(r, s)).join('')}</div>`;
 	if (ts.length) {
 		const max = Math.max(...ts.map((t) => t.min));
@@ -350,12 +350,12 @@ function renderCompact(d: RatingsData, s: Settings) {
 	const pills = [
 		...rs.map((r) =>
 			r.id === 'mine'
-				? `<span class="grh-pill grh-me" title="Your own score"><b style="background:${mine ? tone(r.sc.score, s) : 'var(--sph-hover)'}">${esc(r.shown)}</b>${esc(r.short)}</span>`
+				? `<span class="grh-pill grh-me" role="button" tabindex="0" title="Your own score"><b style="background:${mine ? tone(r.sc.score, s) : 'var(--sph-hover)'}">${esc(r.shown)}</b>${esc(r.short)}</span>`
 				: link(r.sc.url, s, 'grh-pill', `<b style="background:${tone(r.sc.score, s)}">${esc(r.shown)}</b>${esc(r.short)}`, r.sc.label ?? r.name)),
 		...ts.map((t) => link(hltbUrl(d), s, 'grh-pill grh-t', `⏱ ${esc(fmtTime(t.min, s.exactTimes))} <em>${esc(t.label.toLowerCase())}</em>`, `HowLongToBeat: ${t.label}`)),
 	];
 	return (
-		`<div class="grh-h">Ratings &amp; playtime<span class="grh-reload" title="Load again">↻</span></div>` +
+		`<div class="grh-h">Ratings &amp; playtime<button type="button" class="grh-reload" title="Load again" aria-label="Load again">↻</button></div>` +
 		(pills.length ? `<div class="grh-pills">${pills.join('')}</div>` : `<div class="grh-empty">No ratings or playtimes found for this game.</div>`)
 	);
 }
@@ -442,6 +442,12 @@ function wireMine(box: HTMLElement, appid: number, rerender: () => void) {
 	const after = me.closest('.grh-rings, .grh-pills') ?? me;
 	after.parentElement?.insertBefore(pick, after.nextSibling);
 	me.addEventListener('click', () => pick.classList.toggle('on'));
+	me.addEventListener('keydown', (e) => {
+		const k = (e as KeyboardEvent).key;
+		if (k !== 'Enter' && k !== ' ') return;
+		e.preventDefault();
+		pick.classList.toggle('on');
+	});
 	pick.addEventListener('click', async (e) => {
 		const v = (e.target as HTMLElement).closest('button')?.dataset.v;
 		if (v === undefined) return;
@@ -501,7 +507,7 @@ export async function mountRatingsPanel(appid: number) {
 			box.innerHTML = (compact ? renderCompact(data, settings) : renderRings(data, settings)) + errs;
 			wireMine(box, appid, () => load(false));
 		} catch (e: any) {
-			box.innerHTML = `<div class="grh-h">Ratings &amp; playtime<span class="grh-reload">↻</span></div><div class="grh-empty">Could not load ratings: ${esc(e?.message ?? e)}</div>`;
+			box.innerHTML = `<div class="grh-h">Ratings &amp; playtime<button type="button" class="grh-reload" title="Load again" aria-label="Load again">↻</button></div><div class="grh-empty">Could not load ratings: ${esc(e?.message ?? e)}</div>`;
 		}
 		box.querySelector('.grh-reload')?.addEventListener('click', () => {
 			box.querySelector('.grh-reload')!.textContent = '…';

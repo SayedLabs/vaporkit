@@ -376,7 +376,8 @@ function loadSaved(): Promise<Saved> {
 		let ok = true;
 		try {
 			const raw = await backend.achDataGet('progress');
-			if (typeof raw !== 'string' || raw.startsWith('\u0001')) ok = false; // could not read the file: never write over it
+			// (Millennium can hand JSON text back already parsed)
+			if (typeof raw === 'string' ? raw.startsWith('\u0001') : !raw || typeof raw !== 'object') ok = false; // could not read the file: never write over it
 			else {
 				s = raw ? toObj(raw) : {}; // "" = no file yet
 				if (!s || typeof s !== 'object' || Array.isArray(s)) s = {}; // damaged file: nothing to keep, start again

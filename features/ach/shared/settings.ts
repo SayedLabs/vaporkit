@@ -127,7 +127,8 @@ let readFailed = false;
 async function readSettings(): Promise<Settings | undefined> {
 	try {
 		const raw = await backend.achGetSettings();
-		if (typeof raw !== 'string' || raw.startsWith('\u0001')) return undefined;
+		// (Millennium can hand JSON text back already parsed)
+		if (typeof raw === 'string' ? raw.startsWith('\u0001') : !raw || typeof raw !== 'object') return undefined;
 		return normalizeSettings(asObj(raw));
 	} catch {
 		return undefined;

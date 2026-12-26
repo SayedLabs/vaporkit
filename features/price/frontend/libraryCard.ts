@@ -7,6 +7,7 @@ import { asObject, loadRatings, loadSettings, RatingsData } from '../shared/rati
 import { LibPlacement, LibSettings } from '../shared/ratings/settings';
 import { diag } from '../shared/diag';
 import { onPulse } from '../../../frontend/suite/pulse';
+import { be } from '../shared/net';
 import { loadSettings as loadMainSettings } from '../shared/sources';
 import { applyTheme, DEFAULT_THEME, Theme } from '../shared/theme';
 
@@ -171,17 +172,17 @@ function findSpots(doc: Document, appid: number, placement: LibPlacement): Spot[
 }
 
 async function loadMine(appid: number) {
-	const all = asObject<Record<string, number>>(await backend.dataRead('my_ratings').catch(() => '')) ?? {};
+	const all = asObject<Record<string, number>>(await be.dataRead('my_ratings').catch(() => '')) ?? {};
 	return Number(all?.[appid]) || undefined;
 }
 /** Throws (and writes nothing) when the saved scores can't be read, or when the write didn't happen. */
 async function saveMine(appid: number, v: number | undefined) {
-	const r = await backend.dataRead('my_ratings');
+	const r = await be.dataRead('my_ratings');
 	const all = r === '' || r == null ? {} : r === 'ERR' ? undefined : asObject<Record<string, number>>(r);
 	if (!all || typeof all !== 'object' || Array.isArray(all)) throw new Error('saved scores unreadable');
 	if (v) all[appid] = v;
 	else delete all[appid];
-	const ok = await backend.dataWrite('my_ratings', JSON.stringify(all)).catch(() => false);
+	const ok = await be.dataWrite('my_ratings', JSON.stringify(all)).catch(() => false);
 	if (ok !== true) throw new Error("couldn't save the score");
 }
 

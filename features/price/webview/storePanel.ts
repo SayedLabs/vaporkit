@@ -1,4 +1,5 @@
 // The "Price history" box on a game's Steam store page.
+import { parseMoney } from './spending';
 import { asObject, formatMoney, loadPriceData, loadSettings, PriceData, Target } from '../shared/sources';
 import { convert, countryForCurrency, currencyFor, loadRates, loadRegionRows, Rates, RegionRow } from '../shared/regions';
 import { inCurrency, loadOffers, Offers } from '../shared/offers';
@@ -20,11 +21,11 @@ const CSS = `
 #${BOX_ID} .sph-links{margin-inline-start:auto;display:flex;gap:10px}
 #${BOX_ID} .sph-links a{color:var(--sph-accent);text-decoration:none;font-size:12px}
 #${BOX_ID} .sph-links a:hover{color:var(--sph-strong)}
-#${BOX_ID} .sph-tiles{display:grid;grid-template-columns:repeat(auto-fill,minmax(160px,1fr));gap:8px;margin-bottom:12px}
+#${BOX_ID} .sph-tiles{display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:8px;margin-bottom:12px}
 #${BOX_ID} .sph-head:last-child{margin-bottom:0}
 #${BOX_ID} .sph-tile{background:var(--sph-tile);border-radius:var(--sph-radius-sm);padding:8px 10px}
 #${BOX_ID} .sph-k{color:var(--sph-muted);font-size:11px;text-transform:uppercase;letter-spacing:.3px}
-#${BOX_ID} .sph-v{color:var(--sph-strong);font-size:17px;margin-top:2px;line-height:1.25;white-space:nowrap}
+#${BOX_ID} .sph-v{color:var(--sph-strong);font-size:17px;margin-top:2px;line-height:1.25;overflow-wrap:anywhere}
 #${BOX_ID} .sph-v .sph-cut{color:var(--sph-deal);font-size:13px;margin-inline-start:4px;white-space:nowrap;display:inline-block}
 #${BOX_ID} .sph-s{color:var(--sph-muted);font-size:11px;margin-top:2px}
 #${BOX_ID} .sph-range{display:flex;gap:4px;margin:0 0 6px}
@@ -47,7 +48,7 @@ const CSS = `
 #${BOX_ID} .sph-st-n{flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 #${BOX_ID} .sph-st-x{color:var(--sph-muted);font-size:11px;white-space:nowrap}
 #${BOX_ID} .sph-st .sph-cut{color:var(--sph-deal);font-size:12px}
-#${BOX_ID} .sph-st-p{color:var(--sph-strong);white-space:nowrap;min-width:64px;text-align:right}
+#${BOX_ID} .sph-st-p{color:var(--sph-strong);white-space:nowrap;min-width:64px;text-align:end}
 #${BOX_ID} .sph-st-p.sph-good,#${BOX_ID} .sph-good{color:var(--sph-good)}
 #${BOX_ID} .sph-target{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-top:8px;font-size:12px}
 #${BOX_ID} .sph-target:empty{display:none}
@@ -56,7 +57,7 @@ const CSS = `
 `;
 
 const esc = (s: unknown) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]!);
-const fmtDate = (t?: number) => (t ? new Date(t).toLocaleDateString(undefined, { year: 'numeric', month: 'short', day: 'numeric' }) : '—');
+const fmtDate = (t?: number) => (t ? new Date(t).toLocaleDateString('en-US', { year: 'numeric', month: 'short', day: 'numeric' }) : '—');
 const fmtNum = (n?: number) => (n === undefined || !Number.isFinite(Number(n)) ? '—' : Number(n).toLocaleString('en-US'));
 
 function ago(t?: number) {
@@ -105,7 +106,7 @@ function drawChart(host: HTMLElement, points: PricePoint[], currency: string) {
 	const xt = [0, 0.25, 0.5, 0.75, 1]
 		.map((f) => {
 			const t = t0 + span * f;
-			const label = new Date(t).toLocaleDateString(undefined, span > 120 * DAY ? { year: 'numeric', month: 'short' } : { month: 'short', day: 'numeric' });
+			const label = new Date(t).toLocaleDateString('en-US', span > 120 * DAY ? { year: 'numeric', month: 'short' } : { month: 'short', day: 'numeric' });
 			return `<text x="${x(t)}" y="${H - 4}" style="fill:var(--sph-muted)" font-size="10" text-anchor="${f === 0 ? 'start' : f === 1 ? 'end' : 'middle'}">${esc(label)}</text>`;
 		})
 		.join('');
@@ -197,7 +198,11 @@ function scanEditions(appid: number): Edition[] {
 		const finalCents = Number(priceEl?.dataset.priceFinal);
 		const discountEl = b.querySelector<HTMLElement>('[data-discount]');
 		const cut = Number(discountEl?.dataset.discount) || 0;
-		const price = Number.isFinite(finalCents) && priceEl ? { final: finalCents / 100, initial: cut ? Math.round(finalCents / (1 - cut / 100)) / 100 : finalCents / 100, cut } : undefined;
+		// the page prints the full price; working it out from the rounded percentage is a few cents off
+		const guess = cut ? Math.round(finalCents / (1 - cut / 100)) / 100 : finalCents / 100;
+		const printed = cut ? parseMoney(b.querySelector('.discount_original_price')?.textContent ?? '')?.v : undefined;
+		const initial = printed && Math.abs(printed / guess - 1) < 0.05 ? printed : guess;
+		const price = Number.isFinite(finalCents) && priceEl ? { final: finalCents / 100, initial, cut } : undefined;
 		let target: Target | undefined;
 		if (i === 0 || (!sub && !bundle)) target = i === 0 ? { kind: 'app', id: appid, price: bundle ? undefined : price } : undefined;
 		else if (bundle) target = { kind: 'bundle', id: bundle, price };
@@ -418,7 +423,7 @@ function render(box: HTMLElement, ctx: Ctx, reload: () => void) {
 		data.itadUrl ? `<a href="${esc(data.itadUrl)}" target="_blank">IsThereAnyDeal ↗</a>` : '',
 	].join('');
 	const collapsed = box.dataset.collapsed === '1';
-	const updated = ago(data.fetchedAt) === 'today' ? new Date(data.fetchedAt).toLocaleTimeString(undefined, { hour: '2-digit', minute: '2-digit' }) : ago(data.fetchedAt);
+	const updated = ago(data.fetchedAt) === 'today' ? new Date(data.fetchedAt).toLocaleTimeString('en-US', { hour: '2-digit', minute: '2-digit' }) : ago(data.fetchedAt);
 
 	box.innerHTML =
 		`<div class="sph-head"><span class="sph-title sph-toggle" title="Show / hide">${collapsed ? '▸' : '▾'} Price history</span>` +

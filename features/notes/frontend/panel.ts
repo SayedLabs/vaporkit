@@ -686,10 +686,11 @@ export async function startPanel() {
 	onNotesChange((src) => {
 		if (el?.id === PILL && current) el.classList.toggle('has', filledCount(current, getSettings()) > 0);
 		if (!api || !current) return;
-		// changed from the menu (e.g. deleted): show it, unless you're typing in the box right now
+		// changed somewhere else (the menu, the in-game overlay): show it. Typing in this box never gets here, as the
+		// saved text is then the same as the box's (only blanks are not kept: those are left in the box)
 		const t = api.ta();
 		const v = getNote(current)?.tabs[tab] ?? '';
-		if (t && t.value !== v && (src === 'menu' || (src === 'load' && t !== t.ownerDocument.activeElement))) {
+		if (t && t.value !== v && (t.value.trim() || v.trim()) && (src !== 'load' || t !== t.ownerDocument.activeElement)) {
 			// changed in the menu (e.g. deleted): always show it, keeping the cursor where it was
 			const [a, b] = [t.selectionStart, t.selectionEnd];
 			t.value = v;

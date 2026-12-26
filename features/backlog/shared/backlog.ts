@@ -65,6 +65,8 @@ export interface Settings {
 	collections: boolean;
 	/** ids of the collections this plugin made, so renaming one never makes a duplicate */
 	collectionIds: Partial<Record<Status, string>>;
+	/** the games this PC put in each collection (by collection id): only those are ever taken out again */
+	collectionApps: Record<string, number[]>;
 	/** when a game starts: mark it Playing */
 	autoPlay: AutoPlay;
 	/** 'shared' = same look as Steam Price History; 'own' = the look below */
@@ -88,6 +90,7 @@ export const DEFAULT_SETTINGS: Settings = {
 	coverStatuses: { want: true, playing: true, endless: true, finished: true, dropped: true },
 	collections: false,
 	collectionIds: {},
+	collectionApps: {},
 	autoPlay: 'want',
 	lookFrom: 'shared',
 	look: { ...DEFAULT_LOOK },
@@ -117,6 +120,11 @@ export function normalizeSettings(raw: any): Settings {
 		collectionIds: Object.fromEntries(
 			STATUS_IDS.filter((k) => typeof r.collectionIds?.[k] === 'string' && r.collectionIds[k].length < 100).map((k) => [k, r.collectionIds[k]]),
 		) as Settings['collectionIds'],
+		collectionApps: Object.fromEntries(
+			Object.entries(r.collectionApps && typeof r.collectionApps === 'object' && !Array.isArray(r.collectionApps) ? r.collectionApps : {})
+				.filter(([k, v]) => k.length < 100 && (Array.isArray(v) || (v && typeof v === 'object')))
+				.map(([k, v]) => [k, Object.values(v as object).map(Number).filter((n) => n > 0)]),
+		),
 		autoPlay: pick(r.autoPlay, ['off', 'want', 'any'] as const, DEFAULT_SETTINGS.autoPlay),
 		lookFrom: pick(r.lookFrom, ['shared', 'own'] as const, DEFAULT_SETTINGS.lookFrom),
 		look: r.look ? normalizeLook(r.look) : { ...DEFAULT_LOOK },

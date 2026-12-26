@@ -3,7 +3,7 @@
 import { Component, ReactNode, useEffect, useRef, useState } from 'react';
 import { Engine, FEATS, Feat, FeatKey, GROUPS, iconSvg } from './registry';
 import {
-	blockedByOld, bootOldInfo, flushAll, hasStarted, isOldUnknown, isOn, isReadOnly, loadEngine, needsRestart, oldInfo, onChange, refreshOld, saveHasFailed, setFeature,
+	blockedByOld, bootOldInfo, flushAll, hasStarted, isOldUnknown, isOn, isReadOnly, settingsWereDamaged, loadEngine, needsRestart, oldInfo, onChange, refreshOld, saveHasFailed, setFeature,
 	setHeader, setLang, setMany, setMillButtons, startError, suiteSettings,
 } from './state';
 import { loadPrice, priceLoaded, usePrice } from '../../features/price/frontend/store';
@@ -18,7 +18,7 @@ export type PageId = 'home' | FeatKey | 'general' | 'look' | 'data';
 
 const W = window as any;
 const ID = 'sls';
-const VERSION = '1.5.3';
+const VERSION = '1.5.4';
 
 function mainPopup(): any {
 	try {
@@ -68,7 +68,7 @@ const CSS = `
 .${ID}-note.warn{border-color:color-mix(in srgb,var(--sph-mid,#f5c542) 45%,transparent)}
 .${ID}-note .t{flex:1}
 .${ID}-note b{color:var(--sph-strong,#fff)}
-.${ID}-btn{all:unset;box-sizing:border-box;display:inline-flex;align-items:center;justify-content:center;height:30px;padding:0 14px;border-radius:var(--sph-radius-sm,6px);cursor:pointer;background:var(--sph-fill,rgba(255,255,255,.08));border:1px solid var(--b);color:var(--sph-strong,#fff);font-size:12.5px;white-space:nowrap}
+.${ID}-btn{all:unset;box-sizing:border-box;display:inline-flex;align-items:center;justify-content:center;height:32px;padding:0 14px;border-radius:max(var(--sph-radius-sm,4px),3px);cursor:pointer;background:var(--sph-fill,rgba(255,255,255,.08));border:1px solid var(--b);color:var(--sph-strong,#fff);font-size:13px;white-space:nowrap}
 .${ID}-btn:hover{background:var(--sph-hover,rgba(255,255,255,.14))}
 .${ID}-btn.pri{background:var(--sph-accent,#67c1f5);color:var(--sph-accent-ink,#0b141b);border-color:transparent}
 .${ID}-btn.pri:hover{filter:brightness(1.08)}
@@ -178,6 +178,12 @@ function Notices({ f }: { f?: Feat }) {
 		out.push(
 			<div key="ro" className={`${ID}-note warn`}>
 				<span className="t">Vaporkit's settings file couldn't be read, so changes to on/off aren't saved right now. Restart Steam to try again.</span>
+			</div>,
+		);
+	if (settingsWereDamaged())
+		out.push(
+			<div key="dm" className={`${ID}-note warn`}>
+				<span className="t">Vaporkit's settings file was damaged, so the on/off choices started again. Your notes and other data are untouched.</span>
 			</div>,
 		);
 	if (!priceLoaded() && (!f || f.engine === 'price'))
@@ -310,7 +316,7 @@ function Home({ go }: { go: (p: PageId) => void }) {
 			<Notices />
 			<div className={`${ID}-sum`}>
 				<span>
-					<b>{on}</b> features on
+					<b>{on}</b> {on === 1 ? 'feature on' : 'features on'}
 				</span>
 				<span>
 					<b>{FEATS.length - on - wait}</b> off (they load nothing)
@@ -430,7 +436,7 @@ function DataPage() {
 							<tr key={key}>
 								<td>{name}</td>
 								<td>{folder ? (d ? folder : <span className={`${ID}-off`}>none yet</span>) : <span className={`${ID}-off`}>kept in Steam's own storage</span>}</td>
-								<td>{d ? `${fmtSize(d.size)} · ${d.files} files` : '—'}</td>
+								<td>{d ? `${fmtSize(d.size)} · ${d.files} file${d.files === 1 ? '' : 's'}` : '—'}</td>
 								{olds && <td>
 									{isOldUnknown() ? (
 										'not checked yet'
@@ -452,7 +458,7 @@ function DataPage() {
 			<div className={`${ID}-h`}>Vaporkit settings</div>
 			<p className={`${ID}-p`}>
 				Which features are on is kept in <b>millennium-sayedlabs-suite</b> (with a backup copy of the last good version). Set up on{' '}
-				{s ? new Date(s.setupAt).toLocaleDateString(undefined, { year: 'numeric', month: 'short', day: 'numeric' }) : '…'}
+				{s ? new Date(s.setupAt).toLocaleDateString('en-US', { year: 'numeric', month: 'short', day: 'numeric' }) : '…'}
 				{s?.migrated.length ? `, picking up data from ${s.migrated.length} earlier plugin${s.migrated.length > 1 ? 's' : ''}.` : '.'}
 			</p>
 			{olds && (

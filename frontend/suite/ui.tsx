@@ -136,7 +136,7 @@ export const Chip = ({ on, disabled, onClick, children }: { on: boolean; disable
 /** What the last change did. Stays in view at the bottom of the page however far it is scrolled. */
 export const Msg = (p: { text?: string; bad?: boolean }) => {
 	const [hide, setHide] = useState(false);
-	const bad = p.bad || /could ?n[o']t|n't saved|not saved|failed/i.test(p.text ?? '');
+	const bad = p.bad || /could ?n[o'’]t|(does|did|is|was)n['’]t (look|let|saved?)|not saved|failed/i.test(p.text ?? '');
 	// a new object arrives with every change on the page, also when the words are the same
 	useEffect(() => {
 		setHide(false);

@@ -111,8 +111,12 @@ const Countdown = ({ a, mounted, end, closeModal }: { a: After; mounted: () => b
 	const [left, setLeft] = useState(COUNTDOWN);
 	useEffect(() => {
 		if (!mounted()) return undefined;
-		const t0 = Date.now();
+		let t0 = Date.now();
+		let last = t0;
 		const t = setInterval(() => {
+			// the PC slept during the countdown, when nobody could press Cancel: the full time starts again
+			if (Date.now() - last > 10000) t0 = Date.now();
+			last = Date.now();
 			const n = COUNTDOWN - Math.floor((Date.now() - t0) / 1000);
 			setLeft(Math.max(0, n));
 			if (n > 0) return;

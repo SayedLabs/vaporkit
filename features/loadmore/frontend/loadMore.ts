@@ -204,7 +204,7 @@ export function barHtml(s: Settings, shown?: number, total?: number): string {
 	const all = s.showAll ? btn('all', ICON_ALL, 'Show all', 'Show all the activity Steam has already loaded', left !== undefined && left <= s.step) : '';
 	let count = '';
 	if (s.count && shown !== undefined)
-		count = `<div class="sl-lm-count">${total !== undefined ? `Showing ${shown} of ${total} days` : `${shown} day${shown === 1 ? '' : 's'} shown`}</div>`;
+		count = `<div class="sl-lm-count">${total !== undefined ? `Showing ${shown} of ${total} day${total === 1 ? '' : 's'}` : `${shown} day${shown === 1 ? '' : 's'} shown`}</div>`;
 	return row(more + all) + count;
 }
 

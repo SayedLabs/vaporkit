@@ -2,6 +2,7 @@
 //  - Account stats: saves a small snapshot of the library (names + playtime) once after Steam starts.
 //  - Wishlist alerts: checks the wishlist every N hours (default 12) and shows a small notice.
 import { asObject, loadSettings } from '../shared/sources';
+import { be } from '../shared/net';
 import { checkWishlist, Deal, loadWishState } from '../shared/wishlist';
 import { startLibraryCard } from './libraryCard';
 import { diag } from '../shared/diag';
@@ -49,7 +50,7 @@ export async function saveLibrarySnapshot(): Promise<number> {
 			p: Number(a.rt_purchased_time) || 0,
 		});
 	}
-	if (games.length) await backend.dataSet('library', JSON.stringify({ at: Date.now(), games }));
+	if (games.length) await be.dataSet('library', JSON.stringify({ at: Date.now(), games }));
 	return games.length;
 }
 
@@ -144,13 +145,13 @@ function savePending() {
 	pendingOnDisk = pending.length > 0;
 	const json = JSON.stringify({ at: pendingAt, deals: pending });
 	// one after the other, so an older save can never land after a newer one
-	pendingSave = pendingSave.then(() => backend.dataWrite('wishlist_pending', json)).catch(() => false);
+	pendingSave = pendingSave.then(() => be.dataWrite('wishlist_pending', json)).catch(() => false);
 }
 
 /** Deals that were still waiting when Steam closed last time. */
 async function restorePending(s: { wishlistToast: boolean; modules: { wishlist: boolean }; theme: Theme }) {
 	try {
-		const saved = asObject<{ at?: number; deals?: unknown }>(await backend.dataRead('wishlist_pending').catch(() => ''));
+		const saved = asObject<{ at?: number; deals?: unknown }>(await be.dataRead('wishlist_pending').catch(() => ''));
 		if (!saved || typeof saved !== 'object' || !Array.isArray(saved.deals) || !saved.deals.length) return;
 		pendingOnDisk = true;
 		const at = Number(saved.at) || 0;

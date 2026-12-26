@@ -1,5 +1,6 @@
 // "All games" window: achievement progress for every game, shown over the Steam window.
 // Only exists while it is open; closing it removes everything and stops any checking.
+import { trapTab } from '../../../frontend/suite/focus';
 import { effectiveLook } from '../../../frontend/suite/look';
 import { cancelScan, countPoints, needsPoints, gameIcon, GameRow, openGamePage, releaseSaved, scanAll, ScanState } from '../shared/data';
 import { fmtNum, POINTS_HELP } from '../shared/points';
@@ -11,27 +12,28 @@ const ID = 'sach-all';
 const PAGE = 40;
 
 const CSS = `
-#${ID}{position:fixed;inset:0;z-index:20000;-webkit-app-region:no-drag;display:flex;align-items:center;justify-content:center;background:rgba(0,0,0,.62);font-family:"Motiva Sans",Arial,sans-serif;color:var(--sph-text);font-size:13px}
+#${ID}{position:fixed;inset:0;z-index:20000;-webkit-app-region:no-drag;display:flex;align-items:center;justify-content:center;background:rgba(0,0,0,.6);font-family:"Motiva Sans",Arial,sans-serif;color:var(--sph-text);font-size:13px}
 #${ID} *{box-sizing:border-box}
-#${ID} .ag-win{width:min(920px,92vw);height:min(760px,86vh);display:flex;flex-direction:column;background:var(--sph-float);border:1px solid var(--sph-line);border-radius:max(var(--sph-radius),4px);box-shadow:0 18px 60px #000c;overflow:hidden}
-#${ID} .ag-head{display:grid;grid-template-columns:32px 1fr 32px;align-items:center;padding:14px 16px;border-bottom:1px solid var(--sph-line)}
-#${ID} .ag-title{text-align:center;font-size:14px;letter-spacing:1.6px;text-transform:uppercase;color:var(--sph-strong)}
-#${ID} .ag-x{width:32px;height:32px;border:0;border-radius:var(--sph-radius-sm);background:transparent;color:var(--sph-muted);font-size:18px;cursor:pointer;grid-column:3}
+#${ID} .ag-win{width:min(1180px,calc(100vw - 40px));height:min(820px,calc(100vh - 40px));display:flex;flex-direction:column;background:var(--sph-page);border:1px solid var(--sph-line);border-radius:max(var(--sph-radius),6px);box-shadow:0 24px 70px rgba(0,0,0,.65);overflow:hidden}
+#${ID} .ag-head{display:grid;grid-template-columns:1fr 34px;align-items:center;padding:16px 22px;border-bottom:1px solid var(--sph-line)}
+#${ID} .ag-title{font-size:19px;font-weight:600;color:var(--sph-strong)}
+#${ID} .ag-x{width:34px;height:34px;border:0;border-radius:8px;background:transparent;color:var(--sph-muted);font-size:20px;line-height:1;cursor:pointer}
 #${ID} .ag-x:hover{background:var(--sph-hover);color:var(--sph-strong)}
-#${ID} .ag-stats{display:grid;grid-template-columns:repeat(var(--ag-tiles,4),1fr);gap:10px;padding:14px 16px 0}
+#${ID} .ag-stats{display:grid;grid-template-columns:repeat(var(--ag-tiles,4),1fr);gap:10px;padding:16px 22px 0}
 #${ID} .ag-tile{background:var(--sph-tile);border-radius:var(--sph-radius-sm);padding:10px;text-align:center}
 #${ID} .ag-v{font-size:20px;font-weight:bold;color:var(--sph-strong);line-height:1.1}
 #${ID} .ag-k{font-size:10px;letter-spacing:.6px;text-transform:uppercase;color:var(--sph-muted);margin-top:4px}
-#${ID} .ag-tools{display:grid;grid-template-columns:1fr 1fr;gap:10px;padding:14px 16px;border-bottom:1px solid var(--sph-line)}
+#${ID} .ag-tools{display:grid;grid-template-columns:1fr 1fr;gap:10px;padding:14px 22px;border-bottom:1px solid var(--sph-line)}
 #${ID} .ag-seg{display:grid;grid-template-columns:repeat(4,1fr);background:var(--sph-fill);border-radius:var(--sph-radius-sm);padding:3px;gap:3px}
 #${ID} .ag-seg button{height:28px;border:0;border-radius:var(--sph-radius-sm);background:transparent;color:var(--sph-muted);cursor:pointer;font:inherit;font-size:12px;white-space:nowrap}
 #${ID} .ag-seg button:hover{color:var(--sph-strong);background:var(--sph-hover)}
 #${ID} .ag-seg button.on{background:var(--sph-accent);color:var(--sph-accent-ink)}
 #${ID} .ag-right{display:grid;grid-template-columns:1fr 1fr;gap:10px}
 #${ID} input,#${ID} select{height:34px;width:100%;border:1px solid var(--sph-line);border-radius:var(--sph-radius-sm);background:var(--sph-fill);color:var(--sph-text);padding:0 10px;font:inherit;font-size:12px;outline:none}
+#${ID} button:focus-visible,#${ID} input:focus-visible,#${ID} select:focus-visible,#${ID} .ag-row:focus-visible{outline:2px solid var(--sph-accent);outline-offset:1px}
 #${ID} input:focus,#${ID} select:focus{border-color:var(--sph-accent)}
 #${ID} select option{background:var(--sph-bg);color:var(--sph-text)}
-#${ID} .ag-list{flex:1;overflow-y:auto;padding:10px 16px 16px}
+#${ID} .ag-list{flex:1;overflow-y:auto;padding:12px 22px 18px}
 #${ID} .ag-row{display:grid;grid-template-columns:32px minmax(0,1fr) 30% 84px 48px;gap:12px;align-items:center;padding:7px 8px;border-radius:var(--sph-radius-sm);cursor:pointer}
 #${ID} .ag-row:nth-child(odd){background:var(--sph-fill)}
 #${ID} .ag-row:hover{background:var(--sph-hover)}
@@ -46,7 +48,7 @@ const CSS = `
 #${ID} .ag-more{display:block;margin:12px auto 0;height:32px;padding:0 22px;border:0;border-radius:var(--sph-radius-sm);background:var(--sph-accent-soft);color:var(--sph-accent);cursor:pointer;font:inherit;font-size:12px}
 #${ID} .ag-more:hover{background:var(--sph-accent);color:var(--sph-accent-ink)}
 #${ID} .ag-empty{text-align:center;color:var(--sph-muted);padding:40px 0}
-#${ID} .ag-foot{display:grid;grid-template-columns:1fr auto 1fr;align-items:center;gap:10px;padding:10px 16px;border-top:1px solid var(--sph-line);color:var(--sph-faint);font-size:11px;min-height:44px}
+#${ID} .ag-foot{display:grid;grid-template-columns:1fr auto 1fr;align-items:center;gap:10px;padding:10px 22px;border-top:1px solid var(--sph-line);color:var(--sph-faint);font-size:11px;min-height:44px}
 #${ID} .ag-foot .ag-status{grid-column:2;text-align:center}
 #${ID} .ag-foot [data-count]{justify-self:start;grid-column:1;grid-row:1}
 #${ID} .ag-foot button{justify-self:end;height:26px;padding:0 12px;border:0;border-radius:var(--sph-radius-sm);background:var(--sph-fill);color:var(--sph-text);cursor:pointer;font:inherit;font-size:11px}
@@ -89,8 +91,8 @@ export async function openAllGames() {
 	root.id = ID;
 	applyTheme(doc, effectiveLook(s.theme), root, 'achall');
 	root.innerHTML =
-		`<div class="ag-win" role="dialog" aria-label="Achievements in all games">` +
-		`<div class="ag-head"><span></span><div class="ag-title">Achievements · all games</div><button class="ag-x" data-close title="Close (Esc)">✕</button></div>` +
+		`<div class="ag-win" role="dialog" aria-modal="true" aria-label="Achievements in all games">` +
+		`<div class="ag-head"><div class="ag-title">Achievements · all games</div><button class="ag-x" data-close title="Close (Esc)" aria-label="Close">×</button></div>` +
 		`<div class="ag-stats"></div>` +
 		`<div class="ag-tools"><div class="ag-seg">${FILTERS.map(([id, l]) => `<button data-f="${id}">${l}</button>`).join('')}</div>` +
 		`<div class="ag-right"><input type="search" placeholder="Search games" spellcheck="false"><select>${SORTS.filter(([id]) => s.points || (id !== 'points' && id !== 'ptsLeft'))
@@ -121,6 +123,7 @@ export async function openAllGames() {
 		closed = true;
 		cancelScan();
 		win.removeEventListener('keydown', onKey, true);
+		freeTab();
 		root.remove();
 		// nothing of this window stays behind: its styles and the saved list are freed too
 		doc.getElementById(`${ID}-css`)?.remove();
@@ -135,6 +138,13 @@ export async function openAllGames() {
 		}
 	};
 	win.addEventListener('keydown', onKey, true);
+	const freeTab = trapTab(root);
+	root.addEventListener('keydown', (e) => {
+		const row = (e.target as HTMLElement).closest?.('.ag-row') as HTMLElement | null;
+		if (!row || (e.key !== 'Enter' && e.key !== ' ')) return;
+		e.preventDefault();
+		row.click();
+	});
 
 	const pctOf = (r: GameRow) => (r.total ? r.done / r.total : 0);
 	const matches = (r: GameRow) => {
@@ -202,7 +212,7 @@ export async function openAllGames() {
 			const icon = gameIcon(r.appid);
 			const left = r.total - r.done;
 			return (
-				`<div class="ag-row" data-app="${r.appid}" title="Open in Library">` +
+				`<div class="ag-row" data-app="${r.appid}" role="button" tabindex="0" title="Open in Library">` +
 				(icon ? `<img src="${esc(icon)}" alt="" loading="lazy">` : '<span class="ag-noimg"></span>') +
 				`<div style="min-width:0"><div class="ag-n">${esc(r.name)}</div><div class="ag-sub">${left ? `${left} left` : 'All unlocked'}${r.played ? ` · ${r.played < 60 ? `${r.played}m` : `${Math.round(r.played / 60)}h`} played` : ''}${showPts && r.pt !== undefined ? ` · ${fmtNum(r.pe ?? 0)} / ${fmtNum(r.pt)} points` : ''}</div></div>` +
 				`<div class="ag-bar"><i class="${p >= 1 ? 'full' : ''}" style="width:${(p * 100).toFixed(1)}%"></i></div>` +

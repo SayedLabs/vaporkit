@@ -31,7 +31,7 @@ ${B} .sph-na .sph-rg-loc,${B} .sph-wait .sph-rg-loc{color:inherit}
 ${B} .sph-rg-loc .sph-cut{flex:none;background:var(--sph-deal-bg);color:var(--sph-deal);font-size:10px;padding:0 4px;margin-inline-start:5px;border-radius:var(--sph-radius-sm)}
 ${B} .sph-rg-conv{text-align:start;color:var(--sph-strong)}
 ${B} .sph-rg-ap{display:inline-block;width:1.1em;color:var(--sph-muted)}
-${B} .sph-rg-diff{text-align:right;white-space:nowrap}
+${B} .sph-rg-diff{text-align:end;white-space:nowrap}
 ${B} .sph-rg-diff.sph-lo{color:var(--sph-good)}
 ${B} .sph-rg-diff.sph-hi{color:var(--sph-bad)}
 ${B} .sph-rg-diff.sph-you{color:var(--sph-accent);font-size:11px;text-transform:uppercase;letter-spacing:.3px}
@@ -189,7 +189,7 @@ export function regionBlock({ rows, countries, fx, ratesPending, selected, me, m
 		})
 		.join('');
 
-	const date = fx ? new Date(fx.at).toLocaleDateString(undefined, { day: 'numeric', month: 'short' }) : '';
+	const date = fx ? new Date(fx.at).toLocaleDateString('en-US', { day: 'numeric', month: 'short' }) : '';
 	const foot = fx
 		? `≈ converted to ${esc(to)} with ${esc(fx.source)} rates from ${esc(date)} · Steam usually only sells in your own region`
 		: ratesPending

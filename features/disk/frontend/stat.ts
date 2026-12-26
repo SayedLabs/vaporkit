@@ -232,7 +232,7 @@ function forShortcut(appid: number): Shown | undefined {
 	const m = measured.get(appid);
 	if (!m) return undefined;
 	const path = lastFolder.get(appid) ?? '';
-	const lines = [path ? `Folder: ${path}` : 'Non-Steam game', `${m.files.toLocaleString()} file${m.files === 1 ? '' : 's'}`];
+	const lines = [path ? `Folder: ${path}` : 'Non-Steam game', `${m.files.toLocaleString('en-US')} file${m.files === 1 ? '' : 's'}`];
 	if (m.partial) lines.push('Very big folder: counting stopped early, the real size is larger');
 	const openDir = W.SteamClient?.System?.OpenLocalDirectoryInSystemExplorer;
 	if (path && typeof openDir === 'function') lines.push('Click to open the folder');

@@ -95,6 +95,13 @@ async function steamPlayersNow(appid: number): Promise<number | undefined> {
 	}
 }
 
+/**
+ * Which country's list to ask a price source for. Türkiye and Argentina moved from their own money to US dollars in
+ * November 2023, but the sources can still answer with the old lira or peso prices. A lowest price from years of high
+ * inflation can't be scaled to today's dollars, so the US list is asked, then scaled like for other dollar countries.
+ */
+export const listFor = (country: string): string => (country === 'TR' || country === 'AR' ? 'US' : country);
+
 /** Which product on the store page to show prices for. */
 export type Target = { kind: 'app' | 'sub' | 'bundle'; id: number; price?: { final: number; initial: number; cut: number } };
 
@@ -114,7 +121,7 @@ async function fromItadShop(shopKey: string, appid: number, country: string): Pr
 }
 
 async function itadById(id: string, slug: string | undefined, appid: number, country: string): Promise<PriceData> {
-	const cc = encodeURIComponent(country);
+	const cc = encodeURIComponent(listFor(country));
 	const [overview, history, info] = await Promise.all([
 		itad('/games/overview/v2', `country=${cc}&shops=${STEAM_SHOP}`, [id]),
 		itad('/games/history/v2', `id=${id}&country=${cc}&shops=${STEAM_SHOP}&since=${encodeURIComponent('2000-01-01T00:00:00Z')}`),
@@ -152,7 +159,7 @@ async function itadById(id: string, slug: string | undefined, appid: number, cou
 async function fromAugmented(appid: number, country: string, kind: Target['kind'] = 'app', id = appid): Promise<PriceData> {
 	const [prices, app] = await Promise.all([
 		pub('https://api.augmentedsteam.com/prices/v2', {
-			country,
+			country: listFor(country),
 			apps: kind === 'app' ? [id] : [],
 			subs: kind === 'sub' ? [id] : [],
 			bundles: kind === 'bundle' ? [id] : [],
@@ -195,12 +202,23 @@ async function steamStorePrice(appid: number, country: string, cacheHours: numbe
 		cacheHours * 3600,
 		async () => {
 			const r = await pub(`https://store.steampowered.com/api/appdetails?appids=${appid}&cc=${country}&filters=price_overview`);
-			const po = r?.[appid]?.data?.price_overview;
-			return po ? { currency: String(po.currency), final: Number(po.final) / 100, initial: Number(po.initial) / 100, cut: Number(po.discount_percent) || 0 } : null;
+			// (anything but Steam's own "yes" says nothing about the price: ask again next time)
+			if (r?.[appid]?.success !== true) throw new Error('no answer');
+			const po = r[appid].data?.price_overview;
+			return po ? { currency: String(po.currency), final: Number(po.final) / 100, initial: Number(po.initial) / 100, cut: Number(po.discount_percent) || 0 } : { none: true as const };
 		},
 		force,
-	).catch(() => undefined); // undefined = the request failed (null = Steam answered: no price here)
+	)
+		.then((v) => ('none' in v ? null : v)) // (null itself would count as nothing cached)
+		.catch(() => undefined); // undefined = the request failed (null = Steam answered: no price here)
 }
+
+/**
+ * Many countries (Egypt, Türkiye, Argentina, ...) pay in US dollars at their own, lower prices. A source without a list
+ * for them answers with the prices of the United States: the same currency, but not the same price.
+ */
+export const regionalUsd = (country: string, currency: string, here: number, theirs: number | undefined): boolean =>
+	currency === 'USD' && country !== 'US' && here > 0 && !!theirs && Math.abs(here / theirs - 1) > 0.02;
 
 /**
  * Show everything in the Steam store's own currency. IsThereAnyDeal doesn't track every
@@ -210,14 +228,15 @@ async function steamStorePrice(appid: number, country: string, cacheHours: numbe
 function toStoreCurrency(data: PriceData, sp: { currency: string; final: number; initial: number; cut: number }) {
 	const itadRegular = data.current?.regular || data.lowest?.regular;
 	data.current = { price: sp.final, regular: sp.initial, cut: sp.cut };
-	if (!sp.currency || sp.currency === data.currency) return;
+	if (!sp.currency) return;
 	const from = data.currency;
+	if (sp.currency === from && !regionalUsd(data.country, from, sp.initial, itadRegular)) return;
 	if (itadRegular && sp.initial > 0) {
 		const f = sp.initial / itadRegular;
 		const conv = (v: number) => Math.round(v * f * 100) / 100;
 		if (data.lowest) data.lowest = { ...data.lowest, price: conv(data.lowest.price), regular: conv(data.lowest.regular) };
 		data.history = data.history.map((p) => ({ ...p, price: conv(p.price), regular: conv(p.regular) }));
-		data.convertedFrom = from;
+		data.convertedFrom = from === sp.currency ? 'US' : from;
 	} else {
 		data.lowest = undefined;
 		data.history = [];
@@ -236,7 +255,9 @@ export async function loadPriceData(appid: number, country: string, force = fals
 	const src = hasKey ? 'itad' : 'aug';
 	const t: Target = target ?? { kind: 'app', id: appid };
 	const isApp = t.kind === 'app';
-	const name = isApp ? `app_${appid}_${country}_${src}` : `${t.kind}_${t.id}_${country}_${src}`;
+	// (the list is part of the name: answers saved by older versions came from another one)
+	const list = listFor(country) === country ? country : `${country}_us`;
+	const name = isApp ? `app_${appid}_${list}_${src}` : `${t.kind}_${t.id}_${list}_${src}`;
 	const load = () =>
 		isApp
 			? hasKey ? fromItad(appid, country) : fromAugmented(appid, country)

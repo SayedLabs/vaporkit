@@ -158,7 +158,7 @@ function getGiftSources()
     end
     local oku, raw = pcall(utils.read_file, data_file("updated_at.txt"))
     local updated = tonumber(oku and type(raw) == "string" and raw or "") or 0
-    table.insert(parts, string.format("\"updated_at\":%d", updated))
+    table.insert(parts, string.format("\"updated_at\":%d", math.floor(updated)))
     return "{" .. table.concat(parts, ",") .. "}"
 end
 

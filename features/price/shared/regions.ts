@@ -102,6 +102,9 @@ async function currencyOf(cc: string, appid: number): Promise<string> {
 	return CURRENCY[cc];
 }
 
+/** Currency of a country's store, asked from Steam with one of the games when it isn't in the list. */
+export const countryCurrency = async (cc: string, appid?: number): Promise<string | undefined> => (appid ? (await currencyOf(cc, appid)) || undefined : undefined);
+
 async function oneCountry(appid: number, targets: Target[], cc: string): Promise<RegionRow> {
 	const ids = targets.map((t) => (t.kind === 'app' ? { appid: t.id } : t.kind === 'sub' ? { packageid: t.id } : { bundleid: t.id }));
 	const input = { ids, context: { language: 'english', country_code: cc }, data_request: {} };

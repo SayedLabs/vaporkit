@@ -155,6 +155,8 @@ async function viaClient(name: string, args: unknown[]): Promise<{ v?: unknown; 
 			continue;
 		}
 		if (v === '' || v == null) continue;
+		// (Millennium can hand JSON text back already parsed)
+		if (typeof v === 'object') return v as { v?: unknown; err?: string };
 		if (typeof v !== 'string' || v === '?') return { err: 'client lost the answer' };
 		try {
 			return JSON.parse(v);
@@ -163,6 +165,69 @@ async function viaClient(name: string, args: unknown[]): Promise<{ v?: unknown; 
 		}
 	}
 	return { err: 'timed out' };
+}
+
+/** Saved data that belongs to one Steam account: several accounts on one PC never see each other's. */
+const PER_ACCOUNT = ['spending', 'library', 'wishlist_state', 'wishlist_targets', 'wishlist_ids', 'wishlist_pending', 'my_ratings', 'store_country'];
+/** The account signed in to Steam, from the client itself ('' when it can't say). Only on the client side. */
+const signedIn = (): string => {
+	const id = String((globalThis as any).App?.m_CurrentUser?.strSteamID ?? '');
+	return /^7656119\d{10}$/.test(id) ? id : '';
+};
+/** Files from before 1.5.4 had no account in their name: they go to the first account that is used after the update. */
+const owners = new Map<string, Promise<boolean>>();
+function ownsOld(id: string): Promise<boolean> {
+	let p = owners.get(id);
+	if (!p) {
+		p = (async () => {
+			const b = backend as any;
+			const read = await b.dataRead('data_owner');
+			if (read === 'ERR') throw new Error('unreadable');
+			const o = typeof read === 'string' ? (read ? JSON.parse(read) : undefined) : read;
+			if (o?.id) return o.id === `id:${id}`;
+			if ((await b.dataWrite('data_owner', JSON.stringify({ id: `id:${id}` }))) !== true) throw new Error('not written');
+			return true;
+		})();
+		owners.set(id, p);
+		// no answer now: asked again next time
+		p.catch(() => owners.delete(id));
+	}
+	return p;
+}
+/** The account whose data is used. Right after Steam starts it can take a moment; after that, the last account that signed in on this PC. */
+async function account(): Promise<string> {
+	for (let i = 0; i < 20; i++) {
+		const id = signedIn();
+		if (id) return id;
+		await sleep(250);
+	}
+	const last = String((await (backend as any).getSteamId().catch(() => '')) || '').replace(/^id:/, '');
+	return /^7656119\d{10}$/.test(last) ? last : '';
+}
+const isEmpty = (v: unknown) => v === '' || v == null;
+
+/** A backend call from the client side, with the account's own copy of the data that is kept per account. */
+export async function backendCall(name: string, args: unknown[]): Promise<unknown> {
+	const b = backend as any;
+	if (name === 'getSteamId') {
+		const now = signedIn();
+		return now ? `id:${now}` : b[name]();
+	}
+	const file = String(args[0] ?? '');
+	if (!/^data(Get|Set|Read|Write)$/.test(name) || !PER_ACCOUNT.includes(file)) return b[name](...args);
+	const reads = name === 'dataGet' || name === 'dataRead';
+	const id = await account();
+	if (!id) return reads ? (name === 'dataRead' ? 'ERR' : '') : false;
+	const mine = `${file}_${id}`;
+	const v = await b[name](mine, ...args.slice(1));
+	if (!reads || !isEmpty(v)) return v;
+	try {
+		if (!(await ownsOld(id))) return v;
+	} catch {
+		// older data may be there: "can't read" keeps a save from starting a new file without it
+		return name === 'dataRead' ? 'ERR' : '';
+	}
+	return b[name](file);
 }
 
 let dbg: boolean | undefined;
@@ -184,7 +249,7 @@ async function call(name: string, args: unknown[]): Promise<unknown> {
 				if (r) return r;
 			}
 		}
-		return (backend as any)[name](...args);
+		return backendCall(name, args);
 	}
 	const t0 = Date.now();
 	try {

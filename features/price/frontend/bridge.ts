@@ -8,7 +8,7 @@
  */
 import { engineActive } from '../../../frontend/suite/state';
 import { current as tweaks } from '../../tweaks/shared/settings';
-import { PAGE_CALLS } from '../shared/net';
+import { backendCall, PAGE_CALLS } from '../shared/net';
 
 /** The picture saver only listens to whoever knows this key (backend/tweaks.lua). Kept in Steam's own storage, which web pages can't read. */
 const PICTURE_KEY = 'sayedlabs.libraryTweaks.key';
@@ -56,7 +56,7 @@ export function sphStart(name: string, argsJson: string): string {
 	setTimeout(async () => {
 		let out: string;
 		try {
-			out = JSON.stringify({ v: (await (name === 'twSavePicture' ? savePicture(args[0]) : (backend as any)[name](...args))) ?? null });
+			out = JSON.stringify({ v: (await (name === 'twSavePicture' ? savePicture(args[0]) : backendCall(name, args))) ?? null });
 		} catch (e: any) {
 			out = JSON.stringify({ err: String(e?.message ?? e) });
 		}

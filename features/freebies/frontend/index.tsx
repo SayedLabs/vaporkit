@@ -8,8 +8,8 @@ const note: React.CSSProperties = { opacity: 0.6, fontSize: 12, marginTop: 10, m
 const cell: React.CSSProperties = { padding: '8px 10px', borderBottom: '1px solid var(--sph-line,#ffffff1a)', textAlign: 'start', verticalAlign: 'middle', height: 50, boxSizing: 'border-box' };
 const head: React.CSSProperties = { ...cell, height: 'auto' };
 
-const when = (ms: number) => new Date(ms).toLocaleString(undefined, { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
-const day = (ms: number) => new Date(ms).toLocaleDateString(undefined, { day: 'numeric', month: 'short', year: 'numeric' });
+const when = (ms: number) => new Date(ms).toLocaleString('en-US', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
+const day = (ms: number) => new Date(ms).toLocaleDateString('en-US', { day: 'numeric', month: 'short', year: 'numeric' });
 
 const openStore = (appid: number) => {
 	try {

@@ -14,7 +14,7 @@ export interface Tile {
 	url?: string;
 }
 
-const dayText = (sec: number) => new Date(sec * 1000).toLocaleDateString(undefined, { day: 'numeric', month: 'short', year: 'numeric' });
+const dayText = (sec: number) => new Date(sec * 1000).toLocaleDateString('en-US', { day: 'numeric', month: 'short', year: 'numeric' });
 
 /** "Today", "3 days ago", "2 months ago", "4 years ago" */
 export function ago(sec: number, now = Date.now()): string {

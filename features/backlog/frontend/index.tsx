@@ -681,7 +681,7 @@ const LibraryTab = ({ setMsg }: MsgProps) => {
 					>
 						Save a backup
 					</DialogButton>
-					<ConfirmButton style={auto} onClick={() => set({ ...DEFAULT_SETTINGS, look: s.look, lookFrom: s.lookFrom, colors: s.colors, collectionIds: s.collectionIds, sort: s.sort })}>
+					<ConfirmButton style={auto} onClick={() => set({ ...DEFAULT_SETTINGS, look: s.look, lookFrom: s.lookFrom, colors: s.colors, collectionIds: s.collectionIds, collectionApps: s.collectionApps, sort: s.sort })}>
 						Reset settings
 					</ConfirmButton>
 					<ConfirmButton disabled={isLoadFailed()} style={auto} ask="Press again to clear" onClick={() =>

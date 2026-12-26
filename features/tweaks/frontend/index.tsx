@@ -10,10 +10,6 @@ import { restoreShortcuts, tickShortcuts } from './shortcuts';
 
 const W = window as any;
 const note: React.CSSProperties = { opacity: 0.6, fontSize: 12, marginTop: 10, marginBottom: 12 };
-const input: React.CSSProperties = {
-	boxSizing: 'border-box', width: '100%', minWidth: 0, height: 32, padding: '0 10px', borderRadius: 'var(--sph-radius-sm,4px)', border: '1px solid var(--sph-line,rgba(255,255,255,.15))',
-	background: 'var(--sph-tile,rgba(0,0,0,.25))', color: 'var(--sph-strong,#fff)', fontSize: 13, outline: 'none',
-};
 const btn: React.CSSProperties = { width: 'auto', minWidth: 0, padding: '2px 14px', height: 32, lineHeight: '28px' };
 
 
@@ -26,7 +22,7 @@ const GamePick = ({ s, update }: { s: Settings; update: (n: Settings) => void })
 	const hits: any[] = t ? (W.appStore?.allApps ?? []).filter((a: any) => String(a?.display_name ?? '').toLowerCase().includes(t)).slice(0, 6) : [];
 	return (
 		<div style={{ display: 'grid', gap: 6 }}>
-			<input style={input} value={q} placeholder={s.startName ? `${s.startName} (type to change)` : 'Type a game name'} aria-label="Game to open" onChange={(e) => setQ(e.target.value)} />
+			<input className="vk-in" value={q} placeholder={s.startName ? `${s.startName} (type to change)` : 'Type a game name'} aria-label="Game to open" onChange={(e) => setQ(e.target.value)} />
 			{hits.map((a) => (
 				<DialogButton
 					key={a.appid}
@@ -70,10 +66,10 @@ const Links = ({ s, update }: { s: Settings; update: (n: Settings) => void }) =>
 			) : (
 				<>
 					<div style={{ ...row, gridTemplateColumns: '150px minmax(0,1fr) auto' }}>
-						<input style={input} value={name} maxLength={40} placeholder="Name" aria-label="Link name" onChange={(e) => setName(e.target.value)} />
-						<input style={input} value={url} maxLength={500} placeholder="https://example.com/<APPID>" aria-label="Link address" spellCheck={false} onChange={(e) => setUrl(e.target.value)} />
+						<input className="vk-in" value={name} maxLength={40} placeholder="Name" aria-label="Link name" onChange={(e) => setName(e.target.value)} />
+						<input className="vk-in" value={url} maxLength={500} placeholder="https://example.com/<APPID>" aria-label="Link address" spellCheck={false} onChange={(e) => setUrl(e.target.value)} />
 						<DialogButton
-							style={{ ...btn, opacity: ok ? 1 : 0.5 }}
+							style={btn}
 							disabled={!ok}
 							onClick={() => {
 								add({ name: name.trim(), url: url.trim() });

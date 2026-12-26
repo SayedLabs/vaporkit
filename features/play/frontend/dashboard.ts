@@ -1,5 +1,6 @@
 // The Insights window: a panel over the Steam window with your playtime for a week / month / year.
 // Plain DOM (no hooks into Steam's UI). Nothing runs until you open it; closing removes it fully.
+import { trapTab } from '../../../frontend/suite/focus';
 import { effectiveLook } from '../../../frontend/suite/look';
 import { getSettings, onSettings, Range, RANGES, Settings } from '../shared/settings';
 import { period, summarize, Summary } from '../shared/stats';
@@ -18,14 +19,14 @@ const ID = 'pti-win';
 const PAGE = 25;
 
 const CSS = `
-#${ID}-back{position:fixed;inset:0;z-index:9000;-webkit-app-region:no-drag;background:rgba(0,0,0,.62);display:flex;align-items:center;justify-content:center;font-family:"Motiva Sans",Arial,sans-serif}
-#${ID}{box-sizing:border-box;width:min(1180px,calc(100vw - 48px));height:calc(100vh - 48px);max-height:980px;display:flex;flex-direction:column;background:var(--sph-page);color:var(--sph-text);border:var(--sph-border);border-radius:max(var(--sph-radius),2px);box-shadow:0 18px 50px #000c;overflow:hidden;font-size:13px}
+#${ID}-back{position:fixed;inset:0;z-index:9000;-webkit-app-region:no-drag;background:rgba(0,0,0,.6);display:flex;align-items:center;justify-content:center;font-family:"Motiva Sans",Arial,sans-serif}
+#${ID}{box-sizing:border-box;width:min(1180px,calc(100vw - 40px));height:min(820px,calc(100vh - 40px));display:flex;flex-direction:column;background:var(--sph-page);color:var(--sph-text);border:1px solid var(--sph-line);border-radius:max(var(--sph-radius),6px);box-shadow:0 24px 70px rgba(0,0,0,.65);overflow:hidden;font-size:13px}
 #${ID} *{box-sizing:border-box}
 #${ID} button{font:inherit;cursor:pointer;border:0;color:inherit}
 #${ID} .w-head{display:grid;grid-template-columns:1fr auto 1fr;align-items:center;gap:12px;padding:16px 22px 12px;border-bottom:1px solid var(--sph-line)}
-#${ID} .w-title{display:flex;align-items:center;gap:10px;color:var(--sph-strong);font-size:17px;font-weight:600;letter-spacing:.2px;white-space:nowrap}
+#${ID} .w-title{display:flex;align-items:center;gap:10px;color:var(--sph-strong);font-size:19px;font-weight:600;white-space:nowrap}
 #${ID} .w-title i{display:inline-flex;width:28px;height:28px;align-items:center;justify-content:center;border-radius:var(--sph-radius-sm);background:var(--sph-accent-soft);color:var(--sph-accent);font-style:normal}
-#${ID} .w-x{justify-self:end;width:32px;height:32px;border-radius:var(--sph-radius-sm);background:transparent;color:var(--sph-muted);font-size:16px}
+#${ID} .w-x{justify-self:end;width:34px;height:34px;border-radius:8px;background:transparent;color:var(--sph-muted);font-size:20px;line-height:1}
 #${ID} .w-x:hover{background:var(--sph-hover);color:var(--sph-strong)}
 #${ID} .seg{display:inline-flex;background:var(--sph-fill);border-radius:max(var(--sph-radius),2px);padding:3px;gap:2px}
 #${ID} .seg button{min-width:86px;padding:6px 14px;border-radius:var(--sph-radius-sm);background:transparent;color:var(--sph-muted)}
@@ -42,6 +43,8 @@ const CSS = `
 #${ID} .grid{display:grid;gap:14px;margin-bottom:14px}
 #${ID} .g4{grid-template-columns:repeat(4,minmax(0,1fr))}
 #${ID} .g2{grid-template-columns:repeat(2,minmax(0,1fr))}
+@media (max-width:1100px){#${ID} .g4{grid-template-columns:repeat(2,minmax(0,1fr))}}
+#${ID} button:focus-visible,#${ID} input:focus-visible,#${ID} select:focus-visible,#${ID} [tabindex]:focus-visible{outline:2px solid var(--sph-accent);outline-offset:1px}
 #${ID} .g21{grid-template-columns:minmax(0,2fr) minmax(0,1fr);margin-top:14px}
 #${ID} .tile{background:var(--sph-panel);border:var(--sph-border);border-radius:var(--sph-radius);padding:14px 16px;min-height:96px;display:flex;flex-direction:column;justify-content:space-between;text-align:center}
 #${ID} .tile .k{color:var(--sph-muted);font-size:11px;text-transform:uppercase;letter-spacing:1px}
@@ -124,7 +127,7 @@ const CSS = `
 #${ID} .live{display:inline-flex;align-items:center;gap:6px;color:var(--sph-good);font-size:11.5px}
 #${ID} .live:before{content:"";width:7px;height:7px;border-radius:50%;background:var(--sph-good)}
 #${ID} .hand-form{display:grid;grid-template-columns:minmax(0,2.2fr) minmax(0,1fr) minmax(0,1.2fr) minmax(0,2fr) auto;gap:8px;align-items:center;margin-bottom:6px}
-#${ID} .hand-form input{min-width:0;width:100%;background:var(--sph-fill);border:1px solid var(--sph-line);border-radius:var(--sph-radius-sm);color:var(--sph-strong);padding:6px 9px;font:inherit;outline:none;color-scheme:dark}
+#${ID} .hand-form input{min-width:0;width:100%;background:var(--sph-fill);border:1px solid var(--sph-line);border-radius:var(--sph-radius-sm);color:var(--sph-strong);padding:6px 9px;font:inherit;outline:none;color-scheme:light dark}
 #${ID} .hand-form input:focus{border-color:var(--sph-accent)}
 #${ID} .hand-form .acts{display:flex;gap:6px}
 #${ID} .hand-hint{color:var(--sph-faint);font-size:11.5px;margin:2px 0 10px}
@@ -518,13 +521,13 @@ async function render(root: HTMLElement, keepTable = false) {
 	root.innerHTML = `
 		<div class="w-head">
 			<div class="w-title"><i>◷</i>Playtime Insights</div>
-			<div class="seg">${RANGES.map(([id, l]) => `<button data-range="${id}" class="${v.range === id ? 'on' : ''}">${l}</button>`).join('')}</div>
-			<button class="w-x" data-close title="Close (Esc)">✕</button>
+			<div class="seg">${RANGES.map(([id, l]) => `<button data-range="${id}" aria-pressed="${v.range === id}" class="${v.range === id ? 'on' : ''}">${l}</button>`).join('')}</div>
+			<button class="w-x" data-close title="Close (Esc)" aria-label="Close">×</button>
 		</div>
 		<div class="w-nav">
-			<button class="nb" data-step="1" ${canBack ? '' : 'disabled'} title="Earlier">◀</button>
+			<button class="nb" data-step="1" ${canBack ? '' : 'disabled'} title="Earlier" aria-label="Earlier">◀</button>
 			<div class="pl">${esc(p.label)}<small>${esc(sub)}${live.length ? ` · <span class="live">Playing ${esc(gameName(live[0].appid))}</span>` : ''}</small></div>
-			<button class="nb r" data-step="-1" ${v.offset > 0 ? '' : 'disabled'} title="Later">▶</button>
+			<button class="nb r" data-step="-1" ${v.offset > 0 ? '' : 'disabled'} title="Later" aria-label="Later">▶</button>
 		</div>
 		<div class="w-body">
 			${tiles(sum, prev, prevLabel(v.range, partial), fallback)}
@@ -609,7 +612,7 @@ function focusEditor(root: HTMLElement) {
 }
 
 function errorPanel(root: HTMLElement, e: unknown) {
-	root.innerHTML = `<div class="w-head"><div class="w-title"><i>◷</i>Playtime Insights</div><div></div><button class="w-x" data-close title="Close (Esc)">✕</button></div>
+	root.innerHTML = `<div class="w-head"><div class="w-title"><i>◷</i>Playtime Insights</div><div></div><button class="w-x" data-close title="Close (Esc)" aria-label="Close">×</button></div>
 		<div class="err"><b>Something went wrong</b>${esc(String((e as Error)?.message ?? e))}<br><br><button class="btn" data-close>Close</button></div>`;
 }
 
@@ -722,6 +725,7 @@ export async function openInsights(range?: Range, addFor?: number) {
 	};
 	doc.addEventListener('keydown', onKey, true);
 	cleanupFns.push(() => doc.removeEventListener('keydown', onKey, true));
+	cleanupFns.push(trapTab(back));
 	doc.body.appendChild(back);
 	try {
 		await render(root);
