@@ -1,0 +1,57 @@
+name: Bug or problem
+description: Something in Vaporkit is broken, looks wrong or is slow
+title: "[Bug] "
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for helping. **This page is public.** Before you add a picture, crop out or cover your Steam name, friends, wallet balance and anything else you don't want to share.
+  - type: textarea
+    id: what
+    attributes:
+      label: What went wrong?
+      description: What did you see, and what did you expect?
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: How can I see it too?
+      placeholder: |
+        1. Open the Library page of ...
+        2. Click ...
+    validations:
+      required: true
+  - type: textarea
+    id: pictures
+    attributes:
+      label: Screenshots or video
+      description: Paste or drag pictures of the problem here. A picture of the whole box helps most.
+    validations:
+      required: true
+  - type: input
+    id: vaporkit
+    attributes:
+      label: Vaporkit version
+      description: Shown at the top left of the Vaporkit window.
+    validations:
+      required: true
+  - type: input
+    id: millennium
+    attributes:
+      label: Millennium version
+    validations:
+      required: true
+  - type: input
+    id: system
+    attributes:
+      label: Operating system
+      placeholder: Windows 11
+    validations:
+      required: true
+  - type: textarea
+    id: others
+    attributes:
+      label: Theme and other plugins that are on
+      description: Does it still happen with the theme and the other plugins off?

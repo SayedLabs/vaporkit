@@ -1,0 +1,108 @@
+// Finds the right-hand column of a Library game page (Friends who play, Achievements, ...), in any Steam language.
+// Shared by every Vaporkit card that sits there.
+import { playSectionClasses } from 'millennium';
+
+const SIDE_TITLES = /^(friends who play|achievements|notes|screenshots|trading cards|dlc|additional content|workshop|community content|reviews?|your review|controller|ratings & playtime)$/i;
+
+/** Bottom edge of Steam's play bar (Install/Play button, Last played...), 0 when the page isn't drawn yet. */
+function playBarBottom(doc: Document): number {
+	const cls = (playSectionClasses as any)?.PlayBar;
+	let bottom = 0;
+	if (cls) doc.querySelectorAll(`.${cls}`).forEach((e) => (bottom = Math.max(bottom, e.getBoundingClientRect().bottom)));
+	return bottom;
+}
+
+/** The Vaporkit cards that sit in this column. */
+export const SIDE_CARDS = '#pti-card.pc-side,#sqn-panel.qn-side,#sph-lib-card.lc-side,#sach-card,#sfc-card';
+/** class of the column found on an earlier visit (same Steam build, same class; works in every language) */
+let columnClass = '';
+
+/** One look for every card in that column. The class names differ per card, the values never do. */
+export const sideCardCss = (root: string, c: { title: string; link?: string; body: string; tile: string; value: string; label: string }) => `
+${root} .${c.title}{display:flex;align-items:center;justify-content:space-between;gap:8px;font-size:13px;line-height:18px;letter-spacing:1.4px;text-transform:uppercase;color:var(--sph-title,#8b929a);font-weight:500;padding:0 0 8px;border-bottom:1px solid var(--sph-title-line,rgba(255,255,255,.1));margin-bottom:10px}
+${c.link ? `${root} .${c.title} ${c.link}{color:var(--sph-accent);cursor:pointer;text-transform:none;letter-spacing:0;font-size:12px;white-space:nowrap}
+${root} .${c.title} ${c.link}:hover{text-decoration:underline}
+` : ''}${root} .${c.body}{background:var(--sph-panel);border:var(--sph-border);border-radius:var(--sph-radius);padding:12px}
+${root} .${c.tile}{background:var(--sph-fill);border-radius:var(--sph-radius-sm);padding:9px 6px;text-align:center;min-width:0}
+${root} .${c.value}{font-size:16px;font-weight:600;line-height:20px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:100%}
+${root} .${c.label}{margin-top:3px;font-size:10px;letter-spacing:.5px;text-transform:uppercase;color:var(--sph-muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:100%}
+${root} :focus-visible{outline:2px solid var(--sph-accent);outline-offset:1px}
+`;
+
+/** The right-hand column of the library game page (Friends who play, Achievements, ...). */
+export function sideColumn(doc: Document, selfId: string, byShape: boolean): { column: HTMLElement; inset: number } | undefined {
+	const vw = doc.documentElement.clientWidth;
+	let column: HTMLElement | undefined;
+	// 0) any language, no measuring of the page: the column found before, or the one another Vaporkit card is in
+	if (columnClass) {
+		const c = doc.querySelector(`.${columnClass}`) as HTMLElement | null;
+		const r = c?.getBoundingClientRect();
+		if (c && r && r.width > 0 && r.left > vw * 0.5) column = c;
+	}
+	if (!column) {
+		const sib = Array.from(doc.querySelectorAll(SIDE_CARDS)).find((e) => e.id !== selfId)?.parentElement;
+		if (sib && sib.getBoundingClientRect().width > 0) column = sib;
+	}
+	const climb = (start: HTMLElement) => {
+		let el: HTMLElement | null = start;
+		for (let i = 0; el && el.parentElement && i < 12; i++, el = el.parentElement) {
+			const w = el.getBoundingClientRect().width;
+			const pw = el.parentElement.getBoundingClientRect().width;
+			if (w >= 220 && w <= 620 && pw > w * 1.5) return el;
+		}
+		return undefined;
+	};
+	// 1) by a panel title Steam shows there (English client)
+	const walker = doc.createTreeWalker(doc.body, NodeFilter.SHOW_TEXT);
+	for (let n = column ? null : walker.nextNode(); n && !column; n = walker.nextNode()) {
+		const t = (n.textContent || '').trim();
+		if (t.length > 24 || !SIDE_TITLES.test(t)) continue;
+		const el = n.parentElement;
+		if (!el || el.closest(SIDE_CARDS)) continue;
+		const r = el.getBoundingClientRect();
+		if (r.width === 0 || r.left < vw * 0.5) continue;
+		column = climb(el);
+	}
+	// 2) by shape (any language): a narrow, tall block on the right, below the play bar (same rule as Notes and Playtime).
+	// Measures many elements, so it is the last resort; the class it finds is remembered, so this runs about once.
+	const top = !column && byShape ? playBarBottom(doc) : 0;
+	if (!column && byShape && top) {
+		let bestH = 0;
+		doc.querySelectorAll('div').forEach((d) => {
+			const r = d.getBoundingClientRect();
+			if (r.width < 240 || r.width > 620 || r.height < 200 || r.left < vw * 0.55 || r.top < top - 5) return;
+			const p = d.parentElement;
+			if (!p || p.getBoundingClientRect().width < r.width * 1.5) return;
+			if (r.height > bestH) {
+				bestH = r.height;
+				column = d as HTMLElement;
+			}
+		});
+	}
+	if (!column) return undefined;
+	const cls = Array.from(column.classList).find((c) => /^[\w-]+$/.test(c));
+	if (cls && doc.querySelectorAll(`.${cls}`).length === 1) columnClass = cls;
+	// line up with Steam's own panels in the column (another Vaporkit card says nothing about their edge)
+	const first = Array.from(column.children).find((k) => !k.matches(SIDE_CARDS) && k.getBoundingClientRect().width > 0) as HTMLElement | undefined;
+	let inset = 0;
+	if (first) {
+		const cs = getComputedStyle(first);
+		inset = (parseFloat(cs.marginLeft) || 0) + (parseFloat(cs.paddingLeft) || 0);
+		if (!inset) {
+			const inner = first.firstElementChild?.getBoundingClientRect();
+			if (inner) inset = inner.left - column.getBoundingClientRect().left - (parseFloat(getComputedStyle(column).paddingLeft) || 0);
+		}
+	}
+	return { column, inset: Math.max(0, Math.min(30, Math.round(inset))) };
+}
+
+/** Enter and Space press what is not a real button (role="button" tabindex="0"). */
+export function keyClicks(el: HTMLElement) {
+	el.addEventListener('keydown', (e) => {
+		const t = e.target as HTMLElement;
+		if ((e.key !== 'Enter' && e.key !== ' ') || t.getAttribute('role') !== 'button' || t.tagName === 'BUTTON') return;
+		e.preventDefault();
+		e.stopPropagation();
+		t.click();
+	});
+}

@@ -1,0 +1,499 @@
+// Ratings + HowLongToBeat (+ your own score) on a game's page in the Steam Library.
+// Three kinds of spots: inside Steam's own info bar, in the right column, or on the header image.
+// Read-only on Steam's UI: it only adds one element and never hooks Steam's windows.
+import { keyClicks, sideCardCss, sideColumn } from '../../../frontend/suite/sidecol';
+import { playSectionClasses } from 'millennium';
+import { asObject, loadRatings, loadSettings, RatingsData } from '../shared/ratings/sources';
+import { LibPlacement, LibSettings } from '../shared/ratings/settings';
+import { diag } from '../shared/diag';
+import { onPulse } from '../../../frontend/suite/pulse';
+import { loadSettings as loadMainSettings } from '../shared/sources';
+import { applyTheme, DEFAULT_THEME, Theme } from '../shared/theme';
+
+const W = window as any;
+const ID = 'sph-lib-card';
+const CSS = `
+#${ID}{font-family:"Motiva Sans",Arial,sans-serif;color:var(--sph-text);box-sizing:border-box}
+#${ID} *{box-sizing:border-box}
+#${ID} .lc-i{display:flex;flex-direction:column;align-items:center;justify-content:center;text-decoration:none;color:inherit;cursor:default}
+#${ID} a.lc-i,#${ID} .lc-me{cursor:pointer}
+#${ID} .lc-v{font-weight:bold;color:var(--sph-strong);line-height:1.1;white-space:nowrap}
+#${ID} .lc-k{text-transform:uppercase;white-space:nowrap}
+#${ID} .lc-dot{display:inline-block;width:7px;height:7px;border-radius:50%;margin-inline-end:5px;vertical-align:middle}
+
+/* on the header image */
+#${ID}.lc-hero{position:absolute;z-index:100;display:flex;align-items:stretch;background:var(--sph-float);backdrop-filter:blur(6px);border:1px solid var(--sph-line);border-radius:max(var(--sph-radius),2px);box-shadow:0 6px 18px #0008;overflow:hidden}
+#${ID}.lc-hero .lc-i{padding:7px 12px;min-width:58px;border-inline-end:1px solid var(--sph-line)}
+#${ID}.lc-hero .lc-i:last-child{border-inline-end:0}
+#${ID}.lc-hero a.lc-i:hover,#${ID}.lc-hero .lc-me:hover{background:var(--sph-hover)}
+#${ID}.lc-hero .lc-v{font-size:17px}
+#${ID}.lc-hero .lc-k{font-size:10px;letter-spacing:.6px;color:var(--sph-muted);margin-top:3px}
+#${ID}.lc-hero .lc-sep{width:1px;background:var(--sph-hover);margin:6px 0}
+
+/* inside Steam's info bar: same look as "Last played" / "Play time" (label on top, value below) */
+#${ID}.lc-bar{display:flex !important;flex-direction:row;align-items:center;gap:22px;margin:0;margin-inline-start:22px;flex:none;width:auto;height:auto;position:relative;visibility:visible;opacity:1}
+#${ID}.lc-bar .lc-i{flex-direction:column-reverse;align-items:flex-start;flex:none}
+#${ID}.lc-bar .lc-k{font-size:11px;letter-spacing:.5px;color:var(--sph-muted);font-weight:500;margin-bottom:3px}
+#${ID}.lc-bar .lc-v{font-size:13px;font-weight:500;color:var(--sph-text)}
+#${ID}.lc-bar a.lc-i:hover .lc-v,#${ID}.lc-bar .lc-me:hover .lc-v{color:var(--sph-strong);text-decoration:underline}
+#${ID}.lc-bar .lc-sep{width:1px;align-self:stretch;background:var(--sph-line);margin:4px -6px}
+
+/* panel in the right column, like "Friends who play" */
+#${ID}.lc-side{display:block;margin:0 0 18px}
+#${ID}.lc-none{display:none !important}
+#${ID}.lc-side .lc-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(78px,1fr));gap:8px}
+#${ID}.lc-side a.lc-i:hover,#${ID}.lc-side .lc-me:hover{background:var(--sph-hover)}
+#${ID}.lc-side .lc-sep{display:none}
+#${ID}.lc-side .lc-times{margin-top:12px;padding-top:10px;border-top:1px solid var(--sph-hover)}
+#${ID}.lc-side .lc-th{display:flex;justify-content:space-between;font-size:10px;letter-spacing:1px;text-transform:uppercase;color:var(--sph-muted);margin-bottom:8px}
+#${ID}.lc-side .lc-th a{color:var(--sph-accent);cursor:pointer;text-transform:none;letter-spacing:0;font-size:11px}
+#${ID}.lc-side .lc-row{display:grid;grid-template-columns:100px 1fr auto;gap:8px;align-items:center;margin-bottom:7px;font-size:12px}
+#${ID}.lc-side .lc-row i{display:block;height:8px;border-radius:4px}
+#${ID}.lc-side .lc-row div{height:8px;border-radius:4px;background:var(--sph-fill);overflow:hidden}
+#${ID}.lc-side .lc-row b{color:var(--sph-strong);min-width:40px;text-align:end}
+
+${sideCardCss(`#${ID}.lc-side`, { title: 'lc-title', body: 'lc-body', tile: 'lc-i', value: 'lc-v', label: 'lc-k' })}
+#${ID}-pick{position:fixed;z-index:10000;display:flex;gap:3px;background:var(--sph-float);border:1px solid var(--sph-line);border-radius:max(var(--sph-radius),2px);padding:6px;font-family:"Motiva Sans",Arial,sans-serif;box-shadow:0 6px 18px #000a}
+#${ID}-pick button{width:26px;height:26px;border:0;border-radius:3px;background:var(--sph-line);color:var(--sph-strong);cursor:pointer;font-size:12px}
+#${ID}-pick button:hover,#${ID}-pick button.on{background:var(--sph-accent);color:var(--sph-accent-ink)}
+#${ID}-pick button.clr{width:auto;padding:0 8px;background:transparent;color:var(--sph-muted)}
+`;
+
+const esc = (s: unknown) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]!);
+const tone = (n: number, s: LibSettings) => (!s.colors ? 'var(--sph-neutral)' : n >= 75 ? 'var(--sph-good)' : n >= 50 ? 'var(--sph-mid)' : 'var(--sph-bad)');
+const time = (min: number | undefined, exact: boolean) => {
+	if (!min) return '';
+	if (!exact) return `${Math.max(1, Math.round(min / 60))}h`;
+	const h = Math.floor(min / 60);
+	const m = Math.round(min % 60);
+	return h ? `${h}h${m ? ` ${m}m` : ''}` : `${m}m`;
+};
+
+function mainDocument(): Document | undefined {
+	try {
+		return W.g_PopupManager?.GetExistingPopup?.('SP Desktop_uid0')?.m_popup?.document;
+	} catch {
+		return undefined;
+	}
+}
+
+function currentAppId(): number | undefined {
+	const path: string | undefined = W.MainWindowBrowserManager?.m_lastLocation?.pathname;
+	const m = path?.match(/\/library\/app\/(\d+)/);
+	return m ? Number(m[1]) : undefined;
+}
+
+const visible = (e: Element | null | undefined): e is HTMLElement => !!e && (e as HTMLElement).getBoundingClientRect().width > 0;
+
+/** The big header (hero) image area of the library game page. */
+function heroContainer(doc: Document, appid: number): HTMLElement | null {
+	const known = doc.querySelector('.NZMJ6g2iVnFsOOp-lDmIP') as HTMLElement | null; // class used by Steam today
+	if (known) return known;
+	const imgs = Array.from(doc.querySelectorAll(`img[src*="/${appid}/"]`)) as HTMLImageElement[];
+	const hero = imgs.find((i) => /library_hero/.test(i.src)) ?? imgs.find((i) => i.getBoundingClientRect().width > 600);
+	let el: HTMLElement | null = hero?.parentElement ?? null;
+	while (el && el.parentElement && el.getBoundingClientRect().height < 100) el = el.parentElement;
+	return el;
+}
+
+/** Steam's play bar (Install/Play button, Last played, Play time...). */
+function playBar(doc: Document): HTMLElement | null {
+	const cls = (playSectionClasses as any)?.PlayBar;
+	if (!cls) return null;
+	let best: HTMLElement | null = null;
+	let area = 0;
+	doc.querySelectorAll(`.${cls}`).forEach((e) => {
+		const r = e.getBoundingClientRect();
+		if (r.width * r.height > area) {
+			area = r.width * r.height;
+			best = e as HTMLElement;
+		}
+	});
+	return best;
+}
+
+type Spot = { parent: HTMLElement; before: Node | null; kind: 'bar' | 'side' | 'hero'; how: string; inset?: number };
+
+/** Candidate spots in the play bar, best first. Each is checked for real visibility after inserting. */
+function barSpots(doc: Document): Spot[] {
+	const bar = playBar(doc);
+	if (!bar) return [];
+	const out: Spot[] = [];
+	const c = playSectionClasses as any;
+	for (const key of ['GameStatsSection', 'DetailsSection']) {
+		const el = c?.[key] ? (bar.querySelector(`.${c[key]}`) as HTMLElement | null) : null;
+		if (!visible(el)) continue;
+		out.push({ parent: el, before: null, kind: 'bar', how: `in ${key}` });
+		if (el.parentElement) out.push({ parent: el.parentElement, before: el.nextSibling, kind: 'bar', how: `after ${key}` });
+	}
+	// The stats are the bar's children between the big button (first) and the icons (last).
+	let row: HTMLElement = bar;
+	while (row.children.length === 1 && row.firstElementChild) row = row.firstElementChild as HTMLElement;
+	const kids = Array.from(row.children).filter((k) => k.id !== ID && visible(k)) as HTMLElement[];
+	if (kids.length >= 2) {
+		const last = kids[kids.length - 1];
+		const atRight = row.getBoundingClientRect().right - last.getBoundingClientRect().right < 40 && last.getBoundingClientRect().width < 260 && kids.length > 2;
+		out.push({ parent: row, before: atRight ? last : null, kind: 'bar', how: `row children(${kids.length})${atRight ? ' before icons' : ''}` });
+	}
+	return out;
+}
+
+/** Is the card really on screen (not zero-size, clipped away or covered)? */
+function shownInBar(doc: Document, card: HTMLElement): string | undefined {
+	const r = card.getBoundingClientRect();
+	if (r.width < 30 || r.height < 8) return `size ${Math.round(r.width)}x${Math.round(r.height)}`;
+	const bar = playBar(doc)?.getBoundingClientRect();
+	if (bar && (r.left < bar.left - 2 || r.right > bar.right + 2 || r.top < bar.top - 2 || r.bottom > bar.bottom + 2))
+		return `outside bar: card ${Math.round(r.left)},${Math.round(r.top)} ${Math.round(r.width)}x${Math.round(r.height)} bar ${Math.round(bar.left)},${Math.round(bar.top)} ${Math.round(bar.width)}x${Math.round(bar.height)}`;
+	const first = card.firstElementChild?.getBoundingClientRect() ?? r;
+	const hit = doc.elementFromPoint(first.left + first.width / 2, first.top + first.height / 2);
+	if (hit && !card.contains(hit)) return `covered by ${hit.tagName}.${String((hit as HTMLElement).className).slice(0, 40)}`;
+	return undefined;
+}
+
+/** The right-hand column of the library page (Friends who play, Achievements, ...). */
+function sideSpot(doc: Document, bottom: boolean): Spot | undefined {
+	if (!playBar(doc)) return undefined;
+	const spot = sideColumn(doc, ID, true);
+	if (!spot) return undefined;
+	const first = (Array.from(spot.column.children) as HTMLElement[]).find((k) => k.id !== ID) ?? null;
+	return { parent: spot.column, before: bottom ? null : first, kind: 'side', how: `side, inset ${spot.inset}`, inset: spot.inset };
+}
+
+function findSpots(doc: Document, appid: number, placement: LibPlacement): Spot[] {
+	if (placement === 'playbar') return barSpots(doc);
+	if (placement === 'sideTop' || placement === 'sideBottom') {
+		const s = sideSpot(doc, placement === 'sideBottom');
+		return s ? [s] : [];
+	}
+	const hero = heroContainer(doc, appid);
+	return hero ? [{ parent: hero, before: null, kind: 'hero', how: 'hero' }] : [];
+}
+
+async function loadMine(appid: number) {
+	const all = asObject<Record<string, number>>(await backend.dataRead('my_ratings').catch(() => '')) ?? {};
+	return Number(all?.[appid]) || undefined;
+}
+/** Throws (and writes nothing) when the saved scores can't be read, or when the write didn't happen. */
+async function saveMine(appid: number, v: number | undefined) {
+	const r = await backend.dataRead('my_ratings');
+	const all = r === '' || r == null ? {} : r === 'ERR' ? undefined : asObject<Record<string, number>>(r);
+	if (!all || typeof all !== 'object' || Array.isArray(all)) throw new Error('saved scores unreadable');
+	if (v) all[appid] = v;
+	else delete all[appid];
+	const ok = await backend.dataWrite('my_ratings', JSON.stringify(all)).catch(() => false);
+	if (ok !== true) throw new Error("couldn't save the score");
+}
+
+function render(d: RatingsData | undefined, mine: number | undefined, s: LibSettings, kind: Spot['kind'], done = false) {
+	const on = new Set(s.items.filter((i) => i.on).map((i) => i.id));
+	const scores: string[] = [];
+	const item = (v: string, k: string, color?: string, url?: string, cls = '') => {
+		const inner = `<span class="lc-v">${color ? `<span class="lc-dot" style="background:${color}"></span>` : ''}${esc(v)}</span><span class="lc-k">${esc(k)}</span>`;
+		return url && s.links ? `<a class="lc-i ${cls}" role="button" tabindex="0" data-url="${esc(url)}">${inner}</a>` : `<div class="lc-i ${cls}"${cls === 'lc-me' ? ' role="button" tabindex="0"' : ''}>${inner}</div>`;
+	};
+	// `done` = the load has ended (found or not): only then is an empty answer final
+	const loading = !done && !(d && (d.metacritic || d.metauser || d.opencritic || d.steam || d.hltb));
+	for (const it of s.items) {
+		if (!it.on) continue;
+		if (it.id === 'mine') {
+			scores.push(item(mine ? `${mine}/10` : '+', mine ? 'Your score' : 'Rate it', mine ? tone(mine * 10, s) : undefined, undefined, 'lc-me'));
+			continue;
+		}
+		const sc = d ? (d as any)[it.id] : undefined;
+		if (!sc || it.id.startsWith('hltb')) continue;
+		if (it.id === 'metacritic') scores.push(item(String(sc.score), 'Metacritic', tone(sc.score, s), sc.url));
+		if (it.id === 'metauser') scores.push(item((sc.score / 10).toFixed(1), 'MC users', tone(sc.score, s), sc.url));
+		if (it.id === 'opencritic') scores.push(item(String(sc.score), 'OpenCritic', tone(sc.score, s), sc.url));
+		if (it.id === 'steam') scores.push(item(`${sc.score}%`, 'Steam', tone(sc.score, s), sc.url));
+	}
+	if (loading) scores.push(item('…', 'Loading'));
+	const h = d?.hltb;
+	const hl: [string, number | undefined, string, string][] = [
+		['hltbStory', h?.story, 'Main story', 'var(--sph-time1)'],
+		['hltbExtras', h?.extras, 'Main + extras', 'var(--sph-time2)'],
+		['hltbComplete', h?.complete, 'Completionist', 'var(--sph-time3)'],
+	];
+	const times = s.items.map((it) => hl.find((x) => x[0] === it.id && it.on && x[1])).filter(Boolean) as typeof hl;
+	const hurl = h?.url ?? 'https://howlongtobeat.com/';
+	void on;
+	if (kind === 'side') {
+		const max = Math.max(1, ...times.map((t) => t[1]!));
+		return (
+			`<div class="lc-title">Ratings &amp; playtime</div><div class="lc-body">` +
+			(scores.length ? `<div class="lc-grid">${scores.join('')}</div>` : '') +
+			(times.length
+				? `<div class="lc-times"${scores.length ? '' : ' style="margin-top:0;padding-top:0;border-top:0"'}><div class="lc-th"><span>How long to beat</span>${s.links ? `<a role="button" tabindex="0" data-url="${esc(hurl)}">HowLongToBeat ↗</a>` : ''}</div>` +
+					times.map((t) => `<div class="lc-row"><span>${esc(t[2])}</span><div><i style="width:${Math.max(4, (t[1]! / max) * 100).toFixed(1)}%;background:${t[3]}"></i></div><b>${esc(time(t[1], s.exactTimes))}</b></div>`).join('') +
+					`</div>`
+				: '') +
+			(!scores.length && !times.length ? `<div style="color:var(--sph-muted);font-size:12px">No ratings found for this game.</div>` : '') +
+			`</div>`
+		);
+	}
+	const parts = [...scores];
+	if (times.length) {
+		if (parts.length) parts.push('<div class="lc-sep"></div>');
+		for (const t of times) parts.push(item(time(t[1], s.exactTimes), t[2], undefined, hurl));
+	}
+	return parts.join('');
+}
+
+let theme: Theme = DEFAULT_THEME;
+let current = 0;
+let busy = false;
+/** which update() holds `busy` (so a finished older one can't release a newer one's hold) */
+let busyBy = 0;
+let lastMiss = '';
+let missSince = 0;
+/** no usable spot was found for this `appid:placement`: don't search the page again before `giveUpUntil` */
+let giveUpKey = '';
+let giveUpUntil = 0;
+/** closes the open score picker and takes its listeners off the document */
+let closePick: (() => void) | undefined;
+
+function resetMiss() {
+	lastMiss = '';
+	giveUpKey = '';
+	giveUpUntil = 0;
+}
+
+function cleanup(doc: Document) {
+	closePick?.();
+	doc.getElementById(ID)?.remove();
+	doc.getElementById(`${ID}-pick`)?.remove();
+}
+
+async function update(s: LibSettings, cacheHours = 24) {
+	const doc = mainDocument();
+	if (!doc) return;
+	const appid = currentAppId();
+	let existing = doc.getElementById(ID);
+	if (!appid) {
+		resetMiss();
+		return cleanup(doc);
+	}
+	const key = `${appid}:${s.placement}`;
+	// what the card's content depends on: a card drawn with other settings is rebuilt (ratings come from memory)
+	const cfg = JSON.stringify([s.items, s.colors, s.exactTimes, s.links]);
+	if (existing && Number(existing.dataset.app) !== appid) {
+		// another game's card (its load may still be running)
+		resetMiss();
+		cleanup(doc);
+		existing = null;
+	} else if (existing && existing.dataset.cfg !== cfg) {
+		cleanup(doc);
+		existing = null;
+	}
+	if (existing && existing.isConnected && Number(existing.dataset.app) === appid && existing.dataset.place === s.placement) return;
+	if (existing && existing.isConnected && Number(existing.dataset.app) === appid && existing.dataset.fallback === s.placement) return;
+	if (busy) return;
+	if (giveUpKey === key && Date.now() < giveUpUntil) return;
+	const spots = findSpots(doc, appid, s.placement);
+	if (!spots.length) {
+		if (lastMiss !== key) {
+			lastMiss = key;
+			missSince = Date.now();
+		}
+		// give the page a few seconds to render, then fall back to the header image
+		if (Date.now() - missSince < 5000) return;
+		const hero = heroContainer(doc, appid);
+		if (!hero) {
+			// nowhere to put it: look again later instead of searching the whole page on every pulse
+			giveUpKey = key;
+			giveUpUntil = Date.now() + 15000;
+			return;
+		}
+		if (existing && Number(existing.dataset.app) === appid && existing.dataset.fallback === s.placement && existing.isConnected) return;
+		diag('library', `app ${appid}: no spot for ${s.placement}, using header image`);
+		spots.push({ parent: hero, before: null, kind: 'hero', how: 'fallback' });
+	} else {
+		lastMiss = ''; // the spot is there: a later miss gets its full grace period again
+		if (s.placement === 'playbar') {
+			const hero = heroContainer(doc, appid);
+			if (hero) spots.push({ parent: hero, before: null, kind: 'hero', how: 'fallback' });
+		}
+	}
+	busy = true;
+	const hold = ++busyBy;
+	current = appid;
+	try {
+		cleanup(doc);
+		if (!doc.getElementById(`${ID}-css`)) {
+			const st = doc.createElement('style');
+			st.id = `${ID}-css`;
+			st.textContent = CSS;
+			doc.head.appendChild(st);
+		}
+		const card = doc.createElement('div');
+		card.id = ID;
+		card.dataset.app = String(appid);
+		card.dataset.cfg = cfg;
+		applyTheme(doc, theme, card, 'library');
+		const mine0 = await loadMine(appid);
+		let spot = spots[0];
+		let gone = false;
+		for (const sp of spots) {
+			spot = sp;
+			const fb = sp.how === 'fallback';
+			card.dataset.place = fb ? '' : s.placement;
+			if (fb) card.dataset.fallback = s.placement;
+			else delete card.dataset.fallback;
+			card.className = `sph-ui lc-${sp.kind}`;
+			card.removeAttribute('style');
+			if (sp.kind === 'hero') {
+				const pos = fb || !/^(top|bottom)/.test(s.placement) ? 'topRight' : s.placement;
+				card.style.top = pos.startsWith('top') ? '16px' : 'auto';
+				card.style.bottom = pos.startsWith('bottom') ? '16px' : 'auto';
+				card.style.right = pos.endsWith('Right') ? '16px' : 'auto';
+				card.style.left = pos.endsWith('Left') ? '16px' : 'auto';
+				if (getComputedStyle(sp.parent).position === 'static') sp.parent.style.position = 'relative';
+			}
+			if (sp.kind === 'side' && sp.inset) card.style.margin = `0 ${sp.inset}px 18px`;
+			card.innerHTML = render(undefined, mine0, s, sp.kind);
+			sp.parent.insertBefore(card, sp.before && sp.before.parentNode === sp.parent ? sp.before : null);
+			const why = sp.kind === 'bar' ? shownInBar(doc, card) : undefined;
+			const r = card.getBoundingClientRect();
+			diag('library', `app ${appid}: ${s.placement} -> ${sp.kind} via ${sp.how} in ${sp.parent.tagName}.${String(sp.parent.className).slice(0, 40)} rect ${Math.round(r.left)},${Math.round(r.top)} ${Math.round(r.width)}x${Math.round(r.height)} parent display=${getComputedStyle(sp.parent).display} ${why ? `NOT VISIBLE (${why})` : 'ok'}`);
+			if (!why) {
+				gone = !card.isConnected;
+				break;
+			}
+			card.remove();
+		}
+		if (!card.isConnected) {
+			// Steam drew the page again while the saved score was read: the new spot is there on the next pulse
+			if (gone || spots.some((sp) => !sp.parent.isConnected)) return;
+			// every spot failed: don't repeat the whole insert on each pulse
+			giveUpKey = key;
+			giveUpUntil = Date.now() + 15000;
+			return;
+		}
+		// the card is in place: the next pulse may handle another game while this one's ratings load
+		busy = false;
+		const kind = spot.kind;
+		let mine = mine0;
+		let data: RatingsData | undefined;
+		let done = false;
+		const draw = () => {
+			if (!card.isConnected) return;
+			const html = render(data, mine, s, kind, done);
+			card.innerHTML = html;
+			// nothing to show (no scores found and "Your score" off): no empty frame on the page
+			card.classList.toggle('lc-none', !html);
+		};
+		keyClicks(card);
+		card.addEventListener('click', (e) => {
+			const t = e.target as HTMLElement;
+			const a = t.closest('[data-url]') as HTMLElement | null;
+			if (a) {
+				if (!/^https:\/\//i.test(a.dataset.url || '')) return; // web links only, never another protocol
+				W.SteamClient?.URL?.ExecuteSteamURL?.(`steam://openurl_external/${a.dataset.url}`);
+				return;
+			}
+			const me = t.closest('.lc-me') as HTMLElement | null;
+			if (!me) return;
+			const open = doc.getElementById(`${ID}-pick`);
+			if (open) {
+				closePick?.();
+				return open.remove();
+			}
+			const pick = doc.createElement('div');
+			pick.id = `${ID}-pick`;
+			pick.classList.add('sph-ui');
+			pick.dataset.sphWin = 'library';
+			pick.innerHTML =
+				Array.from({ length: 10 }, (_, i) => `<button data-v="${i + 1}" class="${mine === i + 1 ? 'on' : ''}">${i + 1}</button>`).join('') +
+				(mine ? '<button class="clr" data-v="0">Clear</button>' : '');
+			const r = me.getBoundingClientRect();
+			const vw = doc.documentElement.clientWidth;
+			pick.style.top = `${r.bottom + 6}px`;
+			pick.style.left = `${Math.max(8, Math.min(r.left, vw - 360))}px`;
+			doc.body.appendChild(pick);
+			if (!(e as MouseEvent).detail) pick.querySelector('button')?.focus(); // opened with the keyboard
+			// a click elsewhere, Esc or scrolling closes it (a click on "Your score" itself is handled above)
+			const onDown = (ev: Event) => {
+				const n = ev.target as Element | null;
+				if (n && (pick.contains(n) || (card.contains(n) && n.closest?.('.lc-me')))) return;
+				close();
+			};
+			const onKey = (ev: KeyboardEvent) => ev.key === 'Escape' && close();
+			const close = () => {
+				pick.remove();
+				doc.removeEventListener('mousedown', onDown, true);
+				doc.removeEventListener('keydown', onKey, true);
+				doc.removeEventListener('scroll', close, true);
+				if (closePick === close) closePick = undefined;
+			};
+			closePick?.();
+			closePick = close;
+			doc.addEventListener('mousedown', onDown, true);
+			doc.addEventListener('keydown', onKey, true);
+			doc.addEventListener('scroll', close, true);
+			pick.addEventListener('click', async (ev) => {
+				const v = (ev.target as HTMLElement).closest('button')?.dataset.v;
+				if (v === undefined) return;
+				const next = Number(v) || undefined;
+				close();
+				try {
+					await saveMine(appid, next);
+					mine = next;
+				} catch (err) {
+					diag('library', `score not saved: ${err}`);
+				}
+				draw();
+			});
+		});
+		// load in the background so the pulse isn't held up while slow sources answer (late answers are checked)
+		void (async () => {
+			try {
+				// a non-Steam shortcut has no store page: nothing to ask the sources for (your own score still works)
+				if (appid <= 0x7fffffff)
+					data = await loadRatings(appid, cacheHours, false, (part) => {
+						data = part;
+						if (current === appid) draw();
+					});
+			} catch (e) {
+				diag('library', `ratings load failed: ${e}`);
+			}
+			done = true;
+			if (current === appid) draw();
+		})();
+	} finally {
+		if (busyBy === hold) busy = false;
+	}
+}
+
+export async function startLibraryCard() {
+	diag('library', 'start');
+	// a failed first read (backend still busy right after Steam starts) must not switch the card off for the session
+	let s = await loadSettings().catch(() => undefined);
+	diag('library', s ? `placement=${s.lib.placement}` : 'settings not read yet, will retry');
+	let main = await loadMainSettings().catch(() => undefined);
+	theme = main?.theme ?? DEFAULT_THEME;
+	// Settings are read again only when the settings page saves (plus once a minute as a fallback),
+	// instead of reading two files every 5 seconds.
+	let reload = !s;
+	window.addEventListener('sph-settings', () => (reload = true));
+	let n = 0;
+	onPulse(async () => {
+		try {
+			if (reload || ++n % (s ? 50 : 5) === 0) {
+				reload = false;
+				s = await loadSettings().catch(() => s);
+				main = (await loadMainSettings().catch(() => undefined)) ?? main;
+				theme = main?.theme ?? theme;
+			}
+			const doc = mainDocument();
+			if (doc?.getElementById('sph-theme')) applyTheme(doc, theme);
+			if (!s) return;
+			if (s.lib.placement === 'off' || !s.lib.items.some((i) => i.on) || (main && !main.modules.ratings)) {
+				if (doc) cleanup(doc);
+				return;
+			}
+			await update(s.lib, s.cacheHours);
+		} catch (e) {
+			diag('library', `update error: ${e}`);
+		}
+	});
+}
