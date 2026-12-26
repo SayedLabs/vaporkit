@@ -26,13 +26,12 @@ export const CARD_CSS = `
 #${ID} .sa-perfect{margin-top:8px;text-align:center;color:var(--sph-good);font-size:11px;letter-spacing:.6px;text-transform:uppercase}
 #${ID} .sa-h{display:flex;justify-content:space-between;align-items:baseline;font-size:10px;letter-spacing:1px;text-transform:uppercase;color:var(--sph-muted);margin-bottom:6px;padding:0 6px}
 #${ID} .sa-list{display:flex;flex-direction:column;gap:4px}
-#${ID} .sa-row{display:grid;grid-template-columns:34px minmax(0,1fr) 66px;gap:10px;align-items:center;padding:5px 6px;border-radius:var(--sph-radius-sm);background:var(--sph-fill)}
+#${ID} .sa-row{display:grid;grid-template-columns:34px minmax(0,1fr) auto;gap:8px;align-items:center;padding:5px 6px;border-radius:var(--sph-radius-sm);background:var(--sph-fill)}
 #${ID} .sa-row.click{cursor:pointer}
 #${ID} .sa-row.click:hover{background:var(--sph-hover)}
 #${ID} .sa-row img,#${ID} .sa-row .sa-noimg{width:34px;height:34px;border-radius:var(--sph-radius-sm);display:block;object-fit:cover;background:var(--sph-tile)}
-#${ID} .sa-n{color:var(--sph-strong);font-size:12px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#${ID} .sa-n{color:var(--sph-strong);font-size:12px;line-height:15px;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden;overflow-wrap:anywhere}
 #${ID} .sa-d{color:var(--sph-muted);font-size:11px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;margin-top:1px}
-#${ID} .sa-list.dates .sa-row{grid-template-columns:34px minmax(0,1fr) 92px}
 #${ID} .sa-list.nopct .sa-row{grid-template-columns:34px minmax(0,1fr)}
 #${ID} .sa-p{text-align:end;min-width:0}
 #${ID} .sa-pv{font-size:13px;font-weight:bold;color:var(--sph-text);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
@@ -43,8 +42,9 @@ export const CARD_CSS = `
 #${ID} .sa-prog i{display:block;height:100%;background:var(--sph-accent)}
 #${ID} .sa-blur .sa-n,#${ID} .sa-blur .sa-d{filter:blur(4px);transition:filter .15s}
 #${ID} .sa-blur:hover .sa-n,#${ID} .sa-blur:hover .sa-d{filter:none}
-#${ID} .sa-links{display:grid;gap:6px}
+#${ID} .sa-links{display:flex;flex-wrap:wrap;gap:6px}
 ${btnCss(`#${ID} .sa-links a`, true)}
+#${ID} .sa-links a{flex:1 1 84px;white-space:nowrap;padding-inline:4px}
 #${ID} .sa-empty{color:var(--sph-muted);font-size:12px;text-align:center;padding:4px 0}
 #${ID} .sa-h a{color:var(--sph-accent);cursor:pointer;text-transform:none;letter-spacing:0;font-size:11px}
 #${ID} .sa-h a:hover{text-decoration:underline}
@@ -67,7 +67,8 @@ ${btnCss(`#${ID} .sa-links a`, true)}
 #${ID} .sa-got .sa-pk{color:var(--sph-good)}
 #${ID} .sa-skel{height:34px;border-radius:var(--sph-radius-sm);background:var(--sph-fill);animation:sach-pulse 1.2s ease-in-out infinite}
 @keyframes sach-pulse{50%{opacity:.45}}
-${sideCardCss(`#${ID}`, { title: 'sa-title', link: 'a', body: 'sa-body', tile: 'sa-tile', value: 'sa-v', label: 'sa-k' })}`;
+${sideCardCss(`#${ID}`, { title: 'sa-title', link: 'a', body: 'sa-body', tile: 'sa-tile', value: 'sa-v', label: 'sa-k' })}
+@container (max-width:240px){#${ID} .sa-row{gap:6px}#${ID} .sa-n{-webkit-line-clamp:3}#${ID} .sa-pk{font-size:10px;letter-spacing:0;text-transform:none}#${ID} .sa-pv{font-size:12px}}`;
 
 export const esc = (s: unknown) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]!);
 
@@ -256,7 +257,7 @@ function render(g: GameAch | undefined, s: Settings): string {
 			const on = LINKS.filter((l) => s.links[l.id]);
 			if (!on.length) continue;
 			parts.push(
-				`<div><div class="sa-h"><span>Guide links</span></div><div class="sa-links" style="grid-template-columns:repeat(${on.length},minmax(0,1fr))">` +
+				`<div><div class="sa-h"><span>Guide links</span></div><div class="sa-links">` +
 					on.map((l) => `<a role="button" tabindex="0" data-link="${l.id}" title="${esc(l.label)}">${esc(l.id === 'steamGuides' ? 'Steam guides' : l.label)}</a>`).join('') +
 					`</div></div>`,
 			);

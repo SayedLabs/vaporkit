@@ -179,6 +179,8 @@ export function tr(text: string): string {
 	if (out === undefined && !isName(t)) out = onlyDate(text);
 	// a number with a sign, or a word that starts or ends with one ("hero?"): its order stays as it is
 	if (out === undefined && rtl && (/\d/.test(t) ? /[^\d\s]/ : /^[^A-Za-z\s].*[A-Za-z]|[A-Za-z].*[^A-Za-z\s]$/).test(t) && !ARABIC.test(t) && !t.includes(LRI)) out = LRI + text + PDI;
+	// "-50%" inside an Arabic sentence: the sign stays on its side
+	else if (out !== undefined && rtl) out = out.replace(/(?<![\u2066\w-])[-−+]\d[\d.,]*%?/g, (m) => LRI + m + PDI);
 	if (out === text) out = undefined;
 	if (cache.size > 5000) cache.clear();
 	cache.set(text, out ?? null);

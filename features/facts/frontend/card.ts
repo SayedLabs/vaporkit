@@ -13,7 +13,8 @@ const W = window as any;
 const ID = 'sfc-card';
 const CSS = `
 #${ID}{font-family:"Motiva Sans",Arial,sans-serif;color:var(--sph-text);box-sizing:border-box;display:block;margin:0 0 18px;font-size:12px;line-height:1.35}
-${tileCss(`#${ID}`)}${sideCardCss(`#${ID}`, { title: 'sf-title', body: 'sf-body', tile: 'sf-t', value: 'sf-v', label: 'sf-k' })}`;
+${tileCss(`#${ID}`)}${sideCardCss(`#${ID}`, { title: 'sf-title', body: 'sf-body', tile: 'sf-t', value: 'sf-v', label: 'sf-k' })}
+@container (max-width:240px){#${ID} .sf-v{font-size:13px;line-height:18px;white-space:normal}}`;
 
 export function overview(appid: number): any {
 	try {

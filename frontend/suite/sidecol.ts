@@ -116,6 +116,13 @@ ${root} .${c.tile}{background:var(--sph-fill);border-radius:var(--sph-radius-sm)
 ${root} .${c.value}{font-size:16px;font-weight:600;line-height:20px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:100%}
 ${root} .${c.label}{margin-top:3px;font-size:10px;letter-spacing:.5px;text-transform:uppercase;color:var(--sph-muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:100%}
 ${root} :focus-visible{outline:2px solid var(--sph-accent);outline-offset:1px}
+/* a small Steam window: the column is about 190 px inside, so three tiles need smaller words */
+${root} .${c.body}{container-type:inline-size}
+@container (max-width:240px){
+${root} .${c.tile}{padding:8px 2px}
+${root} .${c.value}{font-size:14px}
+${root} .${c.label}{font-size:11px;letter-spacing:0;text-transform:none;white-space:normal;line-height:14px}
+}
 `;
 
 /** The right-hand column of the library game page (Friends who play, Achievements, ...). */

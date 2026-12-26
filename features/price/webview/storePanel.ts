@@ -28,7 +28,7 @@ const CSS = `
 #${BOX_ID} .sph-tile{background:var(--sph-tile);border-radius:var(--sph-radius-sm);padding:8px 10px}
 #${BOX_ID} .sph-k{color:var(--sph-muted);font-size:11px;text-transform:uppercase;letter-spacing:.3px}
 #${BOX_ID} .sph-v{color:var(--sph-strong);font-size:17px;margin-top:2px;line-height:1.25;overflow-wrap:anywhere}
-#${BOX_ID} .sph-v .sph-cut{color:var(--sph-deal);font-size:13px;margin-inline-start:4px;white-space:nowrap;display:inline-block;direction:ltr;unicode-bidi:isolate}
+#${BOX_ID} .sph-v .sph-cut{color:var(--sph-deal);font-size:13px;margin:0 4px;white-space:nowrap;display:inline-block;direction:ltr;unicode-bidi:isolate}
 #${BOX_ID} .sph-s{color:var(--sph-muted);font-size:11px;margin-top:2px}
 #${BOX_ID} .sph-range{display:flex;gap:4px;margin:0 0 6px}
 ${btnCss(`#${BOX_ID} .sph-range button`, true)}
