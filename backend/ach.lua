@@ -4,6 +4,7 @@ local logger     = require("logger")
 local millennium = require("millennium")
 local utils      = require("utils")
 local fs         = require("fs")
+local account    = require("account")
 
 local function data_dir()
     local dir = fs.join(millennium.steam_path(), "millennium-achievement-helper")
@@ -19,8 +20,16 @@ end
 -- so the frontend never mistakes a locked or unreadable file for an empty one.
 local ERR = "\1ERR"
 
+-- the points and percentages are one account's; settings and diagnostics are for everyone on this PC
+local function path_of(name)
+    local dir = data_dir()
+    if name == "progress.json" then dir = account.dir(dir) end
+    return dir and fs.join(dir, name)
+end
+
 local function read(name)
-    local path = fs.join(data_dir(), name)
+    local path = path_of(name)
+    if not path then return ERR end
     local okE, exists = pcall(fs.exists, path)
     if okE and exists == false then return "" end
     local ok, v = pcall(utils.read_file, path)
@@ -37,8 +46,8 @@ end
 
 local function write(name, text, limit)
     text = tostring(text or "")
-    if #text > limit then return false end
-    local path = fs.join(data_dir(), name)
+    local path = path_of(name)
+    if not path or #text > limit then return false end
     local tmp = path .. ".tmp"
     pcall(fs.remove, tmp)
     pcall(utils.write_file, tmp, text)

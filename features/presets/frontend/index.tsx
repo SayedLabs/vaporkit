@@ -1,6 +1,6 @@
 // Profile Presets: its page in the Vaporkit settings window. The presets themselves are used on
 // your profile pages (features/presets/webview); nothing of this feature runs in the Steam client itself.
-import { DialogButton, Dropdown, Field, Msg, Section, Toggle } from '../../../frontend/suite/ui';
+import { DialogButton, Dropdown, Field, Msg, Section, Ticks, Toggle } from '../../../frontend/suite/ui';
 import { useEffect, useState } from 'react';
 import { be } from '../../price/shared/net';
 import { describe, KEEP_CHOICES, PARTS, PpSettings, Preset } from '../shared/model';
@@ -9,7 +9,6 @@ import * as store from '../shared/store';
 const W = window as any;
 const opt = (data: any, label: string) => ({ data, label });
 const note: React.CSSProperties = { opacity: 0.65, fontSize: 12, marginTop: 10, marginBottom: 12, lineHeight: 1.5 };
-const ACCENT = 'var(--sph-accent,#1a9fff)';
 
 const openUrl = (url: string) => {
 	try {
@@ -154,7 +153,7 @@ const SettingsPage = () => {
 				<Toggle value={s.profileButton} onChange={tog('profileButton')} />
 			</Field>
 			<Section title="Applying" />
-			<Field label="Ask what to apply" description="Show the list of parts first (with what will change). Off: apply the parts ticked below at once." childrenLayout="inline">
+			<Field label="Ask what to apply" description="Show the list of parts first (with what will change). Off: apply the parts turned on below at once." childrenLayout="inline">
 				<Toggle value={s.askFirst} onChange={tog('askFirst')} />
 			</Field>
 			<Field label="Back up my look first" description="Before a preset is applied, your current look is kept under Automatic backups, so you can always go back." childrenLayout="inline">
@@ -166,20 +165,8 @@ const SettingsPage = () => {
 			<Field label="Check afterwards" description="Read your profile again after applying and mark any part Steam didn't change." childrenLayout="inline">
 				<Toggle value={s.verify} onChange={tog('verify')} />
 			</Field>
-			<Field label="Parts ticked by default" description="You can still change them every time you apply." childrenLayout="below">
-				<div style={{ display: 'grid', gridTemplateColumns: 'repeat(2,minmax(0,1fr))', gap: 6, width: '100%' }}>
-					{PARTS.map((p) => (
-						<label key={p.id} style={{ display: 'flex', alignItems: 'center', gap: 8, padding: '6px 8px', borderRadius: 6, background: 'var(--sph-fill,rgba(255,255,255,.04))', cursor: 'pointer', minWidth: 0 }} title={p.hint}>
-							<input
-								type="checkbox"
-								checked={s.applyParts[p.id]}
-								onChange={(e) => set({ applyParts: { ...s.applyParts, [p.id]: e.target.checked } })}
-								style={{ accentColor: ACCENT, width: 15, height: 15, margin: 0, flex: 'none' }}
-							/>
-							<span style={{ whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{p.label}</span>
-						</label>
-					))}
-				</div>
+			<Field label="Parts on by default" description="You can still change them every time you apply." childrenLayout="below">
+				<Ticks items={PARTS.map((p) => ({ id: p.id, label: p.label, hint: p.hint, on: s.applyParts[p.id] }))} onChange={(id, on) => set({ applyParts: { ...s.applyParts, [id]: on } })} />
 			</Field>
 			<Section title="Saving" />
 			<Field label="Also save name & summary" description="New presets keep your profile name, real name and summary text too. Off by default: most people change only the look." childrenLayout="inline">

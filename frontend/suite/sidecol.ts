@@ -33,10 +33,49 @@ export function sideBefore(column: Element, id: string, bottom: boolean): Elemen
 	return kids.slice(from, to).find((k) => ORDER.indexOf(k.id) > rank) ?? kids[to] ?? null;
 }
 
+/** How far Steam's own panels stay from the column's edges (the same in every game, so the last one measured is kept). */
+let steamInset = 0;
+
+/** Measures it, or undefined while Steam has no panel there yet. Steam nests its panels: the first box that stays the
+ *  same distance from both edges is the one you see. Our own cards say nothing about it. */
+function measureInset(column: HTMLElement): number | undefined {
+	const cs = getComputedStyle(column);
+	const c = column.getBoundingClientRect();
+	const from = c.left + (parseFloat(cs.paddingLeft) || 0);
+	const to = c.right - (parseFloat(cs.paddingRight) || 0);
+	const same = (a: number, b: number) => a >= 4 && a <= 30 && Math.abs(a - b) <= 3;
+	for (const panel of Array.from(column.children)) {
+		if (panel.matches(SIDE_CARDS)) continue;
+		let e: Element | null = panel;
+		for (let i = 0; e && i < 5; i++) {
+			const r = e.getBoundingClientRect();
+			if (r.width < 100 || r.height < 2) break;
+			const [l, t] = [r.left - from, to - r.right];
+			if (same(l, t)) return Math.round((l + t) / 2);
+			const p = getComputedStyle(e);
+			const [pl, pr] = [l + (parseFloat(p.paddingLeft) || 0), t + (parseFloat(p.paddingRight) || 0)];
+			if (same(pl, pr)) return Math.round((pl + pr) / 2);
+			e = e.firstElementChild;
+		}
+	}
+	return undefined;
+}
+
+/** A card is often there before Steam's panels: it gets their width as soon as one of them can be measured. */
+function fitSide(card: HTMLElement, column: HTMLElement) {
+	if (card.dataset.fit) return;
+	const inset = measureInset(column);
+	if (inset === undefined) return;
+	steamInset = inset;
+	card.dataset.fit = '1';
+	card.style.margin = `0 ${inset}px 18px`;
+}
+
 /** Puts a card back where it belongs, when Steam added panels later. */
-export function keepSidePlace(card: Element, bottom: boolean) {
+export function keepSidePlace(card: HTMLElement, bottom: boolean) {
 	const column = card.parentElement;
 	if (!column) return;
+	fitSide(card, column);
 	const before = sideBefore(column, card.id, bottom);
 	if (card.nextElementSibling !== before) column.insertBefore(card, before);
 }
@@ -46,8 +85,8 @@ let columnClass = '';
 
 /** One look for every card in that column. The class names differ per card, the values never do. */
 export const sideCardCss = (root: string, c: { title: string; link?: string; body: string; tile: string; value: string; label: string }) => `
-${root} .${c.title}{display:flex;align-items:center;justify-content:space-between;gap:8px;font-size:13px;line-height:18px;letter-spacing:1.4px;text-transform:uppercase;color:var(--sph-title,#8b929a);font-weight:500;padding:0 0 8px;border-bottom:1px solid var(--sph-title-line,rgba(255,255,255,.1));margin-bottom:10px}
-${c.link ? `${root} .${c.title} ${c.link}{color:var(--sph-accent);cursor:pointer;text-transform:none;letter-spacing:0;font-size:12px;white-space:nowrap}
+${root} .${c.title}{display:flex;align-items:center;justify-content:space-between;gap:8px;font-size:14px;line-height:18px;letter-spacing:1.4px;text-transform:uppercase;color:var(--sph-title,#8b929a);font-weight:600;padding:0 0 8px;border-bottom:1px solid var(--sph-title-line,rgba(255,255,255,.1));margin-bottom:10px}
+${c.link ? `${root} .${c.title} ${c.link}{color:var(--sph-accent);cursor:pointer;text-transform:none;letter-spacing:0;font-size:12px;font-weight:400;white-space:nowrap}
 ${root} .${c.title} ${c.link}:hover{text-decoration:underline}
 ` : ''}${root} .${c.body}{background:var(--sph-panel);border:var(--sph-border);border-radius:var(--sph-radius);padding:12px}
 ${root} .${c.tile}{background:var(--sph-fill);border-radius:var(--sph-radius-sm);padding:9px 6px;text-align:center;min-width:0}
@@ -109,18 +148,9 @@ export function sideColumn(doc: Document, selfId: string, byShape: boolean): { c
 	if (!column) return undefined;
 	const cls = Array.from(column.classList).find((c) => /^[\w-]+$/.test(c));
 	if (cls && doc.querySelectorAll(`.${cls}`).length === 1) columnClass = cls;
-	// line up with Steam's own panels in the column (another Vaporkit card says nothing about their edge)
-	const first = Array.from(column.children).find((k) => !k.matches(SIDE_CARDS) && k.getBoundingClientRect().width > 0) as HTMLElement | undefined;
-	let inset = 0;
-	if (first) {
-		const cs = getComputedStyle(first);
-		inset = (parseFloat(cs.marginLeft) || 0) + (parseFloat(cs.paddingLeft) || 0);
-		if (!inset) {
-			const inner = first.firstElementChild?.getBoundingClientRect();
-			if (inner) inset = inner.left - column.getBoundingClientRect().left - (parseFloat(getComputedStyle(column).paddingLeft) || 0);
-		}
-	}
-	return { column, inset: Math.max(0, Math.min(30, Math.round(inset))) };
+	// line up with Steam's own panels in the column
+	steamInset = measureInset(column) ?? steamInset;
+	return { column, inset: steamInset };
 }
 
 /** Enter and Space press what is not a real button (role="button" tabindex="0"). */

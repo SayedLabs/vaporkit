@@ -7,6 +7,7 @@ local millennium = require("millennium")
 local utils      = require("utils")
 local fs         = require("fs")
 local http       = require("http")
+local account    = require("account")
 -- Millennium registers lua-cjson as "json"
 local ok_json, cjson = pcall(require, "json")
 if not ok_json then cjson = { encode = function() return "null" end } end
@@ -26,8 +27,18 @@ local function data_dir()
     return dir
 end
 
+-- the gifts and what was typed about them are one account's (nil while no account is known)
+local function own_dir()
+    return account.dir(data_dir())
+end
+
 local function data_file(name)
-    return fs.join(data_dir(), name)
+    return fs.join(own_dir(), name)
+end
+
+-- raw copies of account pages kept for troubleshooting, of every account
+local function drop_debug(root)
+    for _, d in ipairs(account.every(root)) do pcall(fs.remove_all, fs.join(d, "debug")) end
 end
 
 local function exists(p)
@@ -97,11 +108,11 @@ local function cleanup_old_config()
     pcall(fs.remove, fs.join(dir, "debug", "history.html"))
     -- troubleshooting copies are only kept while "Save troubleshooting files" is on
     local okf, v = pcall(utils.read_file, fs.join(dir, "debug_on.txt"))
-    if not (okf and type(v) == "string" and v:match("^1")) then pcall(fs.remove_all, fs.join(dir, "debug")) end
+    if not (okf and type(v) == "string" and v:match("^1")) then drop_debug(dir) end
 end
 
 -- "Save troubleshooting files" (off unless the user turns it on): a small marker file in the data folder
-local function debug_flag() return data_file("debug_on.txt") end
+local function debug_flag() return fs.join(data_dir(), "debug_on.txt") end
 local function debug_on()
     local ok, v = pcall(utils.read_file, debug_flag())
     return ok and type(v) == "string" and v:match("^1") ~= nil
@@ -119,6 +130,7 @@ function saveGiftSource(source, json)
         logger:error("saveGiftSource: unknown source " .. tostring(source))
         return false
     end
+    if not own_dir() then return false end
     if not write_safe(data_file(source .. ".json"), json) then
         logger:error("saveGiftSource: could not save " .. source)
         return false
@@ -133,6 +145,7 @@ end
 --- Return every stored source as one JSON object string.
 ---@return string
 function getGiftSources()
+    if not own_dir() then return "" end
     local parts = {}
     for _, s in ipairs(SOURCES) do
         local file = data_file(s .. ".json")
@@ -166,6 +179,7 @@ end
 --- Delete all stored gift data.
 ---@return boolean
 function clearGiftSources()
+    if not own_dir() then return false end
     -- What the user typed is kept: sender names ("manual") and notes on gifts ("notes").
     for _, s in ipairs(SOURCES) do
         if s ~= "manual" and s ~= "notes" then
@@ -176,7 +190,7 @@ function clearGiftSources()
     end
     pcall(fs.remove, data_file("updated_at.txt"))
     -- raw copies of the account pages kept for troubleshooting are stored data too
-    pcall(fs.remove_all, fs.join(data_dir(), "debug"))
+    pcall(fs.remove_all, fs.join(own_dir(), "debug"))
     return true
 end
 
@@ -196,7 +210,7 @@ function setGiftDebug(on)
         return write_safe(debug_flag(), "1")
     end
     for _, sfx in ipairs({ "", ".tmp", ".old" }) do pcall(fs.remove, debug_flag() .. sfx) end
-    pcall(fs.remove_all, fs.join(data_dir(), "debug"))
+    drop_debug(data_dir())
     return not debug_on()
 end
 
@@ -211,7 +225,8 @@ function saveGiftDebug(name, html)
     html = tostring(html)
     local safe = tostring(name):gsub("[^%w_%-]", "_")
     if safe == "history" or not debug_on() then return "" end
-    local dir = fs.join(data_dir(), "debug")
+    if not own_dir() then return "" end
+    local dir = fs.join(own_dir(), "debug")
     pcall(fs.create_directories, dir)
     local path = fs.join(dir, safe .. ".html")
     if not pcall(utils.write_file, path, html) then return "" end

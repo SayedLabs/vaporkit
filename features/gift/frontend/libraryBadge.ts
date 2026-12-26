@@ -1,5 +1,6 @@
 // Shows "Gifted by X · date" under the play bar on a game's library page.
 // Read-only: it never registers hooks on Steam's windows.
+import { mine } from '../../../frontend/suite/account';
 import { playSectionClasses } from 'millennium';
 import { pagePlayBar } from '../../../frontend/suite/gamestat';
 import { diag, timed } from './diag';
@@ -26,7 +27,7 @@ export async function refreshGifts(force = false) {
 	}
 	loading = true;
 	try {
-		const raw = asObject<Record<string, any>>(await timed('badge getGiftSources', backend.getGiftSources())) ?? {};
+		const raw = asObject<Record<string, any>>(await timed('badge getGiftSources', mine(() => backend.getGiftSources()))) ?? {};
 		const { updated_at, ...sources } = raw;
 		const updated = Number(updated_at) || 0;
 		if (!force && updated === lastUpdated) return;

@@ -1,5 +1,6 @@
 // One in-memory copy of all notes, shared by the Library panel and the settings menu.
 // Saved to disk (a single small JSON file) a moment after the last change.
+import { mine } from '../../../frontend/suite/account';
 import { asObject, DEFAULT_SETTINGS, normalizeSettings, Settings, TabId } from '../shared/settings';
 import { normalizeLook, Theme } from '../shared/theme';
 
@@ -50,7 +51,7 @@ export const isLoaded = () => loadOk;
 
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
-const readFile = (): Promise<unknown> => backend.notesGet();
+const readFile = (): Promise<unknown> => mine(() => backend.notesGet());
 
 /** Load notes. Retries, and never lets a save happen until a load has worked (so a hiccup can't wipe the file). */
 export function loadNotes(): Promise<boolean> {
@@ -160,7 +161,7 @@ export function setText(appid: number, tab: TabId, text: string) {
 		// a saved game's last text was cleared: keep a copy first (same as Delete in the menu)
 		if (savedKeys.has(key)) {
 			savedKeys.delete(key);
-			saving = saving.then(() => backend.notesBackup()).then(() => {}, () => {});
+			saving = saving.then(() => mine(() => backend.notesBackup())).then(() => {}, () => {});
 		}
 	}
 	scheduleSave('panel');
@@ -177,7 +178,7 @@ export function setLastTab(appid: number, tab: TabId) {
 export async function deleteNote(appid: number) {
 	if (!loadOk) return;
 	await flush();
-	await backend.notesBackup().catch(() => {});
+	await mine(() => backend.notesBackup()).catch(() => {});
 	delete data.games[String(appid)];
 	scheduleSave('menu', 0);
 }
@@ -210,7 +211,7 @@ export function flush(): Promise<void> {
 		return saving;
 	}
 	saving = saving
-		.then(() => backend.notesSet(json))
+		.then(() => mine(() => backend.notesSet(json)))
 		.then((ok: unknown) => {
 			if (ok === false) throw new Error('refused');
 			failures = 0;

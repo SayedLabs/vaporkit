@@ -35,6 +35,8 @@ const parse = (v: unknown): any => {
 /** A site that did not answer is left alone for a while, for every game: each try holds up the plugin's backend. */
 const down = new Map<string, number>();
 const DOWN = 5 * 60000;
+/** The connection is back: ask every site again. */
+export const askAgain = () => down.clear();
 
 /** GET a JSON address. `missing` (404) is an answer too: the site has nothing about this game. */
 async function get(url: string): Promise<{ missing: boolean; json: any }> {
@@ -94,6 +96,8 @@ export function lastDownload(f: Facts | undefined): number {
 
 const memory = new Map<number, Facts>();
 const running = new Map<string, Promise<Facts>>();
+/** Ask for this game again the next time it is shown (what was loaded had gaps). */
+export const forget = (appid: number) => memory.delete(appid);
 
 const fresh = (f: Facts, parts: Part[]) => {
 	const age = Date.now() - (Number(f.at) || 0);

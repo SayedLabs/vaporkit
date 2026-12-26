@@ -325,8 +325,8 @@ async function tick() {
 	}
 	const existing = doc.getElementById(ID);
 	if (existing && Number(existing.dataset.app) === appid && existing.dataset.place === settings.placement) {
-		// panels Steam adds later (DLC, trading cards...) would end up below a bottom card: move back under them
-		if (settings.placement === 'sideBottom') keepSidePlace(existing, true);
+		// Steam adds panels later (DLC, trading cards...): keep the card's place among them, and their width
+		keepSidePlace(existing, settings.placement === 'sideBottom');
 		return;
 	}
 	// Looking for the column measures the page, so only try for a few seconds after opening a game.

@@ -1,3 +1,4 @@
+import { mine } from '../../../frontend/suite/account';
 import { ConfirmButton, DialogButton, Dropdown, Field, Msg, Tabs, TextField, Toggle } from '../../../frontend/suite/ui';
 import { createElement, useEffect, useMemo, useState } from 'react';
 import { DEFAULT_SETTINGS, LABEL_MAX, PLACEMENTS, Settings, TAB_DEFAULTS } from '../shared/settings';
@@ -154,13 +155,14 @@ const NotesList = ({ s, setMsg }: { s: Settings; setMsg: (m: string) => void }) 
 					Show more ({list.length - shown} left)
 				</DialogButton>
 			)}
+			<div style={{ height: 12 }} />
 			<Field label="Maintenance" description="Export saves every note as a plain text file you can keep or share." childrenLayout="below">
 				<DialogButton
 					style={{ width: 'auto' }}
 					disabled={!store.isLoaded()}
 					onClick={async () => {
 						await flush();
-						const path = await backend.notesExport(exportText(s)).catch(() => '');
+						const path = await mine(() => backend.notesExport(exportText(s))).catch(() => '');
 						setMsg(path ? `Saved to ${path}` : 'Could not write the file.');
 					}}
 				>

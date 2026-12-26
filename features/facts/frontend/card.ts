@@ -4,7 +4,8 @@ import { mainWindowDoc, onPulse, pulseNow } from '../../../frontend/suite/pulse'
 import { keepSidePlace, sideBefore, sideCardCss, sideColumn } from '../../../frontend/suite/sidecol';
 import { currentPrice, onPrice } from '../../price/frontend/store';
 import { applyTheme, DEFAULT_THEME } from '../../price/shared/theme';
-import { Facts, loadFacts, Part, PARTS } from '../shared/data';
+import { onBackOnline } from '../../../frontend/suite/online';
+import { askAgain, Facts, forget, loadFacts, Part, PARTS } from '../shared/data';
 import { current, onSettings } from '../shared/settings';
 import { gridHtml, tileCss, tiles } from '../shared/view';
 
@@ -86,8 +87,8 @@ function tick() {
 			(old as any)._html = html;
 			old.innerHTML = html;
 		}
-		// panels Steam adds later would end up below a bottom card: move back under them
-		if (s.place === 'sideBottom') keepSidePlace(old, true);
+		// Steam adds panels later: keep the card's place among them, and their width
+		keepSidePlace(old, s.place !== 'sideTop');
 		return;
 	}
 	old?.remove();
@@ -131,6 +132,13 @@ export function startCard() {
 	stops = [
 		onSettings(() => {
 			asked = 0; // a fact that was just turned on is loaded now
+			pulseNow();
+		}),
+		onBackOnline(() => {
+			askAgain();
+			if (!facts?.errors.length) return;
+			forget(facts.appid);
+			retryAt = 0;
 			pulseNow();
 		}),
 		onPrice((p) => {

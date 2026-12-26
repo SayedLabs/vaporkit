@@ -1,7 +1,7 @@
 // Ratings + HowLongToBeat (+ your own score) on a game's page in the Steam Library.
 // Three kinds of spots: inside Steam's own info bar, in the right column, or on the header image.
 // Read-only on Steam's UI: it only adds one element and never hooks Steam's windows.
-import { heroContainer, heroEdge, putOnHero } from '../../../frontend/suite/hero';
+import { heroContainer, heroEdge, putOnHero, underNames } from '../../../frontend/suite/hero';
 import { keepSidePlace, keyClicks, sideBefore, sideCardCss, sideColumn } from '../../../frontend/suite/sidecol';
 import { playSectionClasses } from 'millennium';
 import { pagePlayBar } from '../../../frontend/suite/gamestat';
@@ -9,6 +9,7 @@ import { asObject, loadRatings, loadSettings, RatingsData } from '../shared/rati
 import { LibPlacement, LibSettings } from '../shared/ratings/settings';
 import { diag } from '../shared/diag';
 import { onPulse, pulseNow } from '../../../frontend/suite/pulse';
+import { onBackOnline } from '../../../frontend/suite/online';
 import { be } from '../shared/net';
 import { loadSettings as loadMainSettings } from '../shared/sources';
 import { applyTheme, DEFAULT_THEME, Theme } from '../shared/theme';
@@ -202,8 +203,8 @@ function seatOnHero(doc: Document, hero: HTMLElement, card: HTMLElement) {
 	const host = card.parentElement!;
 	let y = 16 + heroEdge(doc, hero, host, top ? 'top' : 'bottom');
 	if (top && right) {
-		const names = doc.querySelector('.YK98R-ezaSU-')?.getBoundingClientRect();
-		if (names?.height && names.top >= pic.top && names.bottom < pic.top + pic.height / 2) y = names.bottom - box.top + 10;
+		const names = underNames(doc, hero);
+		if (names) y = names - box.top + 10;
 	}
 	if (!top && right) {
 		const btn = doc.getElementById('sga-hero-btn')?.getBoundingClientRect();
@@ -291,7 +292,7 @@ function render(d: RatingsData | undefined, mine: number | undefined, s: LibSett
 					times.map((t) => `<div class="lc-row"><span>${esc(t[2])}</span><div><i style="width:${Math.max(4, (t[1]! / max) * 100).toFixed(1)}%;background:${t[3]}"></i></div><b>${esc(time(t[1], s.exactTimes))}</b></div>`).join('') +
 					`</div>`
 				: '') +
-			(!scores.length && !times.length ? `<div style="color:var(--sph-muted);font-size:12px">No ratings found for this game.</div>` : '') +
+			(!scores.length && !times.length ? `<div style="color:var(--sph-muted);font-size:12px">${d && d.errors?.length < 3 ? 'No ratings found for this game.' : "Couldn't load the ratings right now."}</div>` : '') +
 			`</div>`
 		);
 	}
@@ -307,6 +308,8 @@ let theme: Theme = DEFAULT_THEME;
 /** height of the last finished card in the right column */
 let sideHeight = 0;
 let current = 0;
+/** a source didn't answer for the card that is shown */
+let cardFailed = false;
 let busy = false;
 /** which update() holds `busy` (so a finished older one can't release a newer one's hold) */
 let busyBy = 0;
@@ -580,7 +583,9 @@ async function update(s: LibSettings, cacheHours = 24) {
 				diag('library', `ratings load failed: ${e}`);
 			}
 			done = true;
-			if (current === appid) draw();
+			if (current !== appid) return;
+			cardFailed = appid <= 0x7fffffff && !(data && !data.errors?.length);
+			draw();
 		})();
 	} finally {
 		if (busyBy === hold) busy = false;
@@ -597,6 +602,14 @@ export async function startLibraryCard() {
 	// Settings are read again only when the settings page saves (plus once a minute as a fallback),
 	// instead of reading two files every 5 seconds.
 	let reload = !s;
+	// a card that got no answer is made again once the connection is back
+	onBackOnline(() => {
+		if (!cardFailed) return;
+		cardFailed = false;
+		const doc = mainDocument();
+		if (doc) cleanup(doc);
+		pulseNow();
+	});
 	window.addEventListener('sph-settings', () => (reload = true));
 	let n = 0;
 	onPulse(async () => {

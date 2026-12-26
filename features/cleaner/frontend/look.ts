@@ -1,3 +1,4 @@
+import { btnCss } from '../../../frontend/suite/btn';
 import { normalizeLook, Theme, themeCss } from '../shared/theme';
 import { currentPrice, loadPrice } from '../../price/frontend/store';
 import { DEFAULT_THEME as SUITE_DEFAULT } from '../../price/shared/theme';
@@ -25,8 +26,8 @@ const PANEL_CSS = `
 .slc{font-family:"Motiva Sans",Arial,sans-serif;color:var(--sph-text);font-size:13px}
 .slc-tiles,.slc-tile,.slc-box,.slc-row,.slc-head,.slc-filters,.slc-keep{box-sizing:border-box}
 .slc{container-type:inline-size}
-.slc-check,.slc-btn,.slc-more,.slc-link{box-sizing:border-box;font:inherit;border:0;cursor:pointer;color:inherit;background:none;margin:0}
-.slc-check:disabled,.slc-btn:disabled{opacity:.45;cursor:default}
+.slc-check,.slc-more,.slc-link{box-sizing:border-box;font:inherit;border:0;cursor:pointer;color:inherit;background:none;margin:0}
+.slc-check:disabled{opacity:.45;cursor:default}
 .slc-link{padding:0;text-align:start;color:var(--sph-strong);font-weight:500;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:100%}
 .slc-link:hover,.slc-link:focus-visible{text-decoration:underline}
 .slc button:focus-visible{outline:2px solid var(--sph-accent);outline-offset:1px}
@@ -64,9 +65,9 @@ const PANEL_CSS = `
 .slc-name > span:not(.slc-link){font-size:12px;color:var(--sph-muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .slc-size{text-align:end;color:var(--sph-strong);font-variant-numeric:tabular-nums;white-space:nowrap}
 .slc-btns{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px;cursor:default}
-.slc-btn{background:var(--sph-fill);border-radius:var(--sph-radius-sm);padding:5px 0;width:100%;font-size:12px;text-align:center;color:var(--sph-text);transition:background .12s}
-.slc-btn:hover{background:var(--sph-hover);color:var(--sph-strong)}
-.slc-danger:hover{background:var(--sph-bad);color:#1b0b0b}
+${btnCss('.slc-btn', true)}
+.slc-btn{width:100%;padding:2px 4px}
+.slc-btn.slc-danger:not(:disabled):hover{background:var(--sph-bad);color:#1b0b0b}
 .slc-more{display:block;width:100%;padding:9px 0;color:var(--sph-accent);font-size:12px;border-top:1px solid var(--sph-line)}
 .slc-more:hover{background:var(--sph-fill)}
 .slc-row.going{cursor:default}
@@ -93,7 +94,7 @@ const PANEL_CSS = `
 .slc-result.bad svg{stroke:var(--sph-bad)}
 .slc-empty{padding:22px 12px;text-align:center;color:var(--sph-muted);line-height:1.5}
 .slc-note{font-size:12px;color:var(--sph-muted);margin-top:10px;line-height:1.5;text-align:center}
-.slc-wide{width:auto;padding:5px 18px}
+.slc-btn.slc-wide{width:auto;min-height:32px;padding:4px 14px;font-size:13px}
 .slc-keep{display:grid;grid-template-columns:minmax(0,1fr) 100px;gap:10px;align-items:center;padding:7px 12px;border-bottom:1px solid var(--sph-line)}
 .slc-keep:last-child{border-bottom:0}
 .slc-keep span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}

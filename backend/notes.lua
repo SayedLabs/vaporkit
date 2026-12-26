@@ -4,6 +4,7 @@ local logger     = require("logger")
 local millennium = require("millennium")
 local utils      = require("utils")
 local fs         = require("fs")
+local account    = require("account")
 
 -- the JSON module is only loaded the first time a file has to be checked (keeps memory low)
 local json = false
@@ -31,7 +32,10 @@ local function data_dir()
     return DIR
 end
 
-local function path(name) return fs.join(data_dir(), name) end
+-- the notes and their copies are one account's; the settings are for everyone on this PC
+local SHARED = { ["settings.json"] = true, ["settings.tmp"] = true }
+local function home() return account.dir(data_dir()) end
+local function path(name) return fs.join(SHARED[name] and data_dir() or home(), name) end
 
 --- "" when the file is missing; nil when it exists but can't be read or is empty (locked, cut short...)
 local function read(name)
@@ -64,7 +68,7 @@ local function copy_aside(name, prefix)
     if not fs.exists(path(name)) then return true end
     -- already set aside once (same size)? don't pile up copies at every Steam start
     local oks, size = pcall(fs.file_size, path(name))
-    local okl, list = pcall(fs.list, data_dir())
+    local okl, list = pcall(fs.list, home())
     if oks and okl and type(list) == "table" then
         for _, e in ipairs(list) do
             if e.is_file and e.name:sub(1, #prefix + 1) == prefix .. "-" and e.size == size then return true end
@@ -76,6 +80,7 @@ end
 
 local first_fail = nil
 local fell_back = false -- notes.json couldn't be read at start: never let it replace notes.bak.json this session
+account.on_change(function() backed_up, first_fail, fell_back = false, nil, false end)
 
 --- All notes as a JSON string ("" only when there are truly no notes yet).
 --- If notes.json is damaged, empty or locked, a good copy is used instead (marked "restored").
@@ -124,6 +129,7 @@ end
 --- All notes as a JSON string ("" only when there are truly no notes yet; "ERR" = try again).
 ---@return string
 function notesGet()
+    if not home() then return "ERR" end
     local v = notes_get()
     tidy()
     return v
@@ -153,7 +159,7 @@ end
 ---@return boolean
 function notesSet(text)
     text = tostring(text or "")
-    if #text < 2 or #text > MAX_NOTES or text:sub(1, 1) ~= "{" then return false end
+    if not home() or #text < 2 or #text > MAX_NOTES or text:sub(1, 1) ~= "{" then return false end
     if not backed_up then
         if not backup() then return false end -- could not keep a copy: don't overwrite anything
         backed_up = true
@@ -171,6 +177,7 @@ end
 --- Before deleting a game's notes: keep a copy. The last 5 are kept (notes.before-delete-1.json is the newest).
 ---@return boolean
 function notesBackup()
+    if not home() then return false end
     if not fs.exists(path("notes.json")) then return true end
     pcall(fs.remove, path("notes.before-delete-5.json"))
     for i = 4, 1, -1 do
@@ -221,7 +228,7 @@ end
 ---@return string
 function notesExport(text)
     text = tostring(text or "")
-    if #text > MAX_NOTES then return "" end
+    if not home() or #text > MAX_NOTES then return "" end
     local done = write("notes-export.txt", text)
     text = nil
     tidy()

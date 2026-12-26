@@ -1,5 +1,6 @@
 // "All games" window: achievement progress for every game, shown over the Steam window.
 // Only exists while it is open; closing it removes everything and stops any checking.
+import { btnCss } from '../../../frontend/suite/btn';
 import { trapTab } from '../../../frontend/suite/focus';
 import { effectiveLook } from '../../../frontend/suite/look';
 import { cancelScan, countPoints, needsPoints, gameIcon, GameRow, openGamePage, releaseSaved, scanAll, ScanState } from '../shared/data';
@@ -45,14 +46,14 @@ const CSS = `
 #${ID} .ag-bar i.full{background:var(--sph-good)}
 #${ID} .ag-c{text-align:end;color:var(--sph-muted);font-size:12px;white-space:nowrap}
 #${ID} .ag-p{text-align:end;color:var(--sph-strong);font-weight:bold;white-space:nowrap}
-#${ID} .ag-more{display:block;margin:12px auto 0;height:32px;padding:0 22px;border:0;border-radius:var(--sph-radius-sm);background:var(--sph-accent-soft);color:var(--sph-accent);cursor:pointer;font:inherit;font-size:12px}
-#${ID} .ag-more:hover{background:var(--sph-accent);color:var(--sph-accent-ink)}
+${btnCss(`#${ID} .ag-more`)}
+#${ID} .ag-more{display:flex;margin:12px auto 0}
 #${ID} .ag-empty{text-align:center;color:var(--sph-muted);padding:40px 0}
 #${ID} .ag-foot{display:grid;grid-template-columns:1fr auto 1fr;align-items:center;gap:10px;padding:10px 22px;border-top:1px solid var(--sph-line);color:var(--sph-faint);font-size:11px;min-height:44px}
 #${ID} .ag-foot .ag-status{grid-column:2;text-align:center}
 #${ID} .ag-foot [data-count]{justify-self:start;grid-column:1;grid-row:1}
-#${ID} .ag-foot button{justify-self:end;height:26px;padding:0 12px;border:0;border-radius:var(--sph-radius-sm);background:var(--sph-fill);color:var(--sph-text);cursor:pointer;font:inherit;font-size:11px}
-#${ID} .ag-foot button:hover{background:var(--sph-hover)}
+${btnCss(`#${ID} .ag-foot button`)}
+#${ID} .ag-foot button{justify-self:end}
 `;
 
 type Filter = 'almost' | 'progress' | 'none' | 'perfect';

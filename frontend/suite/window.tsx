@@ -3,7 +3,7 @@
 import { Component, ReactNode, useEffect, useRef, useState } from 'react';
 import { Engine, FEATS, Feat, FeatKey, GROUPS, iconSvg } from './registry';
 import {
-	blockedByOld, bootOldInfo, flushAll, hasStarted, isOldUnknown, isOn, isReadOnly, settingsWereDamaged, loadEngine, needsRestart, oldInfo, onChange, refreshOld, saveHasFailed, setFeature,
+	blockedByOld, bootOldInfo, flushAll, isOldUnknown, isOn, isReadOnly, settingsWereDamaged, loadEngine, needsRestart, oldInfo, onChange, refreshOld, saveHasFailed, setFeature,
 	setHeader, setLang, setMany, setMillButtons, setUpdates, startError, suiteSettings,
 } from './state';
 import { loadPrice, priceLoaded, usePrice } from '../../features/price/frontend/store';
@@ -69,9 +69,9 @@ const CSS = `
 .${ID}-note.warn{border-color:color-mix(in srgb,var(--sph-mid,#f5c542) 45%,transparent)}
 .${ID}-note .t{flex:1}
 .${ID}-note b{color:var(--sph-strong,#fff)}
-.${ID}-btn{all:unset;box-sizing:border-box;display:inline-flex;align-items:center;justify-content:center;height:32px;padding:0 14px;border-radius:max(var(--sph-radius-sm,4px),3px);cursor:pointer;background:var(--sph-fill,rgba(255,255,255,.08));border:1px solid var(--b);color:var(--sph-strong,#fff);font-size:13px;white-space:nowrap}
+.${ID}-btn{all:unset;box-sizing:border-box;display:inline-flex;align-items:center;justify-content:center;min-height:32px;padding:4px 14px;border-radius:max(var(--sph-radius-sm,4px),3px);cursor:pointer;background:var(--sph-fill,rgba(255,255,255,.08));box-shadow:inset 0 0 0 1px var(--b);color:var(--sph-strong,#fff);font-size:13px;line-height:1.3;white-space:nowrap}
 .${ID}-btn:hover{background:var(--sph-hover,rgba(255,255,255,.14))}
-.${ID}-btn.pri{background:var(--sph-accent,#67c1f5);color:var(--sph-accent-ink,#0b141b);border-color:transparent}
+.${ID}-btn.pri{background:var(--sph-accent,#67c1f5);color:var(--sph-accent-ink,#0b141b);box-shadow:none}
 .${ID}-btn.pri:hover{filter:brightness(1.08)}
 .${ID}-sum{display:flex;align-items:center;gap:8px 18px;flex-wrap:wrap;margin-bottom:6px;color:var(--sph-muted,#8f98a0)}
 .${ID}-sum b{color:var(--sph-strong,#fff);font-weight:600}
@@ -80,19 +80,21 @@ const CSS = `
 .${ID}-grp h3{margin:0;flex:1;font-size:12px;font-weight:600;letter-spacing:1.3px;text-transform:uppercase;color:var(--sph-muted,#8f98a0)}
 .${ID}-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}
 @media (max-width:1100px){.${ID}-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media (max-width:860px){#${ID}-win{width:calc(100vw - 16px);height:calc(100vh - 16px);grid-template-columns:196px minmax(0,1fr)}#${ID}-head{padding:12px 14px}#${ID}-body{padding:14px 14px 20px}.${ID}-grid{grid-template-columns:minmax(0,1fr)}}
 .${ID}-card{display:flex;flex-direction:column;gap:8px;min-height:104px;padding:14px;border-radius:var(--r);background:var(--sph-panel,rgba(255,255,255,.04));border:1px solid var(--b);cursor:pointer;transition:border-color .15s,background .15s}
 .${ID}-card:hover{border-color:color-mix(in srgb,var(--sph-accent,#67c1f5) 45%,transparent)}
 .${ID}-card .top{display:flex;align-items:center;gap:10px}
 .${ID}-card .ci{width:32px;height:32px;border-radius:8px;flex:none;display:flex;align-items:center;justify-content:center;background:var(--sph-accent-soft,rgba(103,193,245,.14));color:var(--sph-accent,#67c1f5)}
 .${ID}-card.off .ci{background:var(--sph-fill,rgba(255,255,255,.06));color:var(--sph-muted,#8f98a0)}
 .${ID}-card .nm{flex:1;min-width:0;color:var(--sph-strong,#fff);font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.${ID}-card p{margin:0;flex:1;color:var(--sph-muted,#8f98a0);font-size:12.5px;display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden}
+.${ID}-card p{margin:0;flex:1;color:var(--sph-muted,#8f98a0);font-size:12.5px;display:-webkit-box;-webkit-line-clamp:5;-webkit-box-orient:vertical;overflow:hidden}
 .${ID}-card.off .nm{color:var(--sph-text,#c6d4df)}
 .${ID}-chip{align-self:flex-start;font-size:11px;padding:1px 8px;border-radius:999px;background:var(--sph-fill,rgba(255,255,255,.06));color:var(--sph-muted,#8f98a0)}
 .${ID}-chip.on{background:color-mix(in srgb,var(--sph-good,#6dd36d) 16%,transparent);color:var(--sph-good,#6dd36d)}
 .${ID}-chip.wait{background:color-mix(in srgb,var(--sph-mid,#f5c542) 16%,transparent);color:var(--sph-mid,#f5c542)}
 .${ID}-tbl{width:100%;font-size:13px;color:inherit;border-collapse:collapse;margin:6px 0 18px}
 .${ID}-tbl th,.${ID}-tbl td{text-align:start;padding:8px 10px;border-bottom:1px solid var(--b)}
+.${ID}-tbl td:nth-child(2),.${ID}-tbl td:nth-child(3){white-space:nowrap}
 .${ID}-tbl th{color:var(--sph-muted,#8f98a0);font-weight:500;font-size:12px}
 .${ID}-off{opacity:.55}
 .${ID}-h{margin:6px 0 8px;color:var(--sph-strong,#fff);font-size:14px;font-weight:600}
@@ -698,9 +700,9 @@ function SuiteWindow({ initial, onClose }: { initial: PageId; onClose: () => voi
 						{f && (
 							<>
 								<Notices f={f} />
-								{!isOn(f.key) && !hasStarted(f.engine) && (
+								{!isOn(f.key) && (
 									<div className={`${ID}-note`}>
-										<span className="t">This feature is off and loads nothing. You can still change its settings below.</span>
+										<span className="t">This feature is off. You can still change its settings below.</span>
 										<button className={`${ID}-btn pri`} onClick={() => setFeature(f.key, true)}>
 											Turn on
 										</button>

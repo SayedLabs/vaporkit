@@ -1,4 +1,5 @@
 // Achievement data, read from the Steam client itself (no web requests).
+import { mine } from '../../../frontend/suite/account';
 import { ClickAction, LinkId, OpenIn } from './settings';
 import { diag } from './diag';
 import { parseSchema, SchemaCached, schemaFresh, SchemaGroup, schemaTtl } from './groups';
@@ -379,7 +380,7 @@ function loadSaved(): Promise<Saved> {
 		let s: any;
 		let ok = true;
 		try {
-			const raw = await backend.achDataGet('progress');
+			const raw = await mine(() => backend.achDataGet('progress'));
 			// (Millennium can hand JSON text back already parsed)
 			if (typeof raw === 'string' ? raw.startsWith('\u0001') : !raw || typeof raw !== 'object') ok = false; // could not read the file: never write over it
 			else {
@@ -410,7 +411,7 @@ function persist(wait = 1500) {
 	saveDue = due;
 	saveTimer = setTimeout(() => {
 		saveTimer = undefined;
-		if (saved && !loadFailed) backend.achDataSet('progress', JSON.stringify(saved)).catch(() => {});
+		if (saved && !loadFailed) mine(() => backend.achDataSet('progress', JSON.stringify(saved))).catch(() => {});
 		if (releaseWanted) dropSaved();
 	}, wait);
 }

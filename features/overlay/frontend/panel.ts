@@ -1,6 +1,7 @@
 // Notes and achievements inside Steam's in-game overlay (Shift+Tab).
 // Nothing runs while you play: Steam says when the overlay opens, and only then the button is put in its
 // toolbar (once per game window) and the panel is refreshed. No timers, no hooks into the game.
+import { btnCss } from '../../../frontend/suite/btn';
 import { findClassModule } from 'millennium';
 import { adopt, tr } from '../../../frontend/suite/i18n';
 import { blockedByOld, isOn } from '../../../frontend/suite/state';
@@ -48,8 +49,8 @@ const CSS = `
 #${ID} .a b{display:block;color:var(--sph-strong);font-weight:600}
 #${ID} .a span{color:var(--sph-muted);font-size:12px;overflow-wrap:anywhere}
 #${ID} .a em{font-style:normal;color:var(--sph-muted);font-size:12px;white-space:nowrap}
-#${ID} .more{align-self:center;padding:6px 16px;border-radius:var(--sph-radius-sm);background:var(--sph-fill)}
-#${ID} .more:hover{background:var(--sph-hover);color:var(--sph-strong)}
+${btnCss(`#${ID} .more`)}
+#${ID} .more{align-self:center}
 #${ID} .empty{padding:24px 8px;text-align:center;color:var(--sph-muted)}
 `;
 const ICON = '<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 3h10l4 4v14H5zM14 3v5h5M8.5 13l2 2 4-4M8.5 18h7"/></svg>';

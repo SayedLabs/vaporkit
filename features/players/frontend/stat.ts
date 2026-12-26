@@ -6,6 +6,7 @@
 // it at once.
 import { currentAppId, makeStat, SHORTCUT_MIN, Shown } from '../../../frontend/suite/gamestat';
 import { mainWindowDoc, onPulse, pulseNow } from '../../../frontend/suite/pulse';
+import { isOffline, onBackOnline } from '../../../frontend/suite/online';
 import { current, onSettings } from '../shared/settings';
 
 const W = window as any;
@@ -25,6 +26,11 @@ let failures = 0; // network errors in a row (Steam's API down, no connection): 
 const asking = new Set<number>();
 
 async function ask(appid: number) {
+	if (isOffline()) {
+		failedAt = Date.now();
+		failures ||= 1;
+		return;
+	}
 	asking.add(appid);
 	try {
 		let r: any = await backend.plCount(appid);
@@ -96,6 +102,10 @@ export function startStat() {
 	if (stops.length) return;
 	stops = [
 		onSettings(() => pulseNow()),
+		onBackOnline(() => {
+			failures = 0;
+			pulseNow();
+		}),
 		onPulse(() => {
 			try {
 				tick();

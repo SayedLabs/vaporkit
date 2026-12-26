@@ -1,5 +1,6 @@
 // The Insights window: a panel over the Steam window with your playtime for a week / month / year.
 // Plain DOM (no hooks into Steam's UI). Nothing runs until you open it; closing removes it fully.
+import { btnCss } from '../../../frontend/suite/btn';
 import { trapTab } from '../../../frontend/suite/focus';
 import { effectiveLook } from '../../../frontend/suite/look';
 import { getSettings, onSettings, Range, RANGES, Settings } from '../shared/settings';
@@ -120,9 +121,7 @@ const CSS = `
 #${ID} td input{width:90px;background:var(--sph-bg);border:1px solid var(--sph-accent);border-radius:var(--sph-radius-sm);color:var(--sph-strong);padding:2px 6px;font:inherit;text-align:end;outline:none}
 #${ID} .dim{color:var(--sph-faint)}
 #${ID} .more{display:flex;justify-content:center;margin-top:12px}
-#${ID} .btn{padding:7px 18px;border-radius:var(--sph-radius-sm);background:var(--sph-fill);color:var(--sph-text)}
-#${ID} .btn:hover{background:var(--sph-hover);color:var(--sph-strong)}
-#${ID} .btn.pri{background:var(--sph-accent);color:var(--sph-accent-ink)}
+${btnCss(`#${ID} .btn`)}
 #${ID} .w-foot{text-align:center;color:var(--sph-faint);font-size:11.5px;margin-top:6px;line-height:1.6}
 #${ID} .live{display:inline-flex;align-items:center;gap:6px;color:var(--sph-good);font-size:11.5px}
 #${ID} .live:before{content:"";width:7px;height:7px;border-radius:50%;background:var(--sph-good)}

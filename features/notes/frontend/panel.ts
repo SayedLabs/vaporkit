@@ -1,6 +1,7 @@
 // The notes panel on a game's page in the Steam Library.
 // Read-only on Steam's UI: it only adds one element (and a style tag) and never hooks Steam's windows.
 // A cheap 1-second check notices when you open another game; nothing else runs in the background.
+import { btnCss } from '../../../frontend/suite/btn';
 import { heroContainer, heroEdge, putOnHero } from '../../../frontend/suite/hero';
 import { applyTheme, Theme } from '../shared/theme';
 import { onPulse } from '../../../frontend/suite/pulse';
@@ -20,7 +21,7 @@ const CSS = `
 #${ID} *,#${POP} *{box-sizing:border-box}
 #${ID}{display:block;margin:0 0 18px}
 .qn-side .qn-title{cursor:pointer}
-.qn-title{display:flex;align-items:center;gap:8px;font-size:13px;letter-spacing:1.4px;text-transform:uppercase;line-height:18px;color:var(--sph-title,#8b929a);font-weight:500;padding:0 0 8px;border-bottom:1px solid var(--sph-title-line,rgba(255,255,255,.1));margin-bottom:10px;user-select:none}
+.qn-title{display:flex;align-items:center;gap:8px;font-size:14px;letter-spacing:1.4px;text-transform:uppercase;line-height:18px;color:var(--sph-title,#8b929a);font-weight:600;padding:0 0 8px;border-bottom:1px solid var(--sph-title-line,rgba(255,255,255,.1));margin-bottom:10px;user-select:none}
 .qn-title .qn-name{flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .qn-title .qn-count{font-size:11px;letter-spacing:.5px;text-transform:none;color:var(--sph-faint)}
 .qn-iconbtn{flex:none;width:24px;height:18px;margin:-3px 0;display:inline-flex;align-items:center;justify-content:center;border:0;border-radius:var(--sph-radius-sm);background:transparent;color:var(--sph-muted);cursor:pointer;padding:0;font-size:12px;line-height:1}
@@ -40,11 +41,9 @@ const CSS = `
 .qn-text{display:block;width:100%;margin:0;resize:vertical;border:1px solid var(--sph-line);border-radius:var(--sph-radius-sm);background:var(--sph-tile);color:var(--sph-strong);font-family:${FONT};font-size:13px;line-height:1.5;padding:8px 10px;outline:none;min-height:52px;max-height:600px}
 .qn-text:focus{border-color:var(--sph-accent)}
 .qn-text::placeholder{color:var(--sph-faint)}
-.qn-foot{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-top:8px;font-size:11px;color:var(--sph-faint);min-height:24px}
+.qn-foot{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-top:8px;font-size:11px;color:var(--sph-faint);min-height:26px}
 .qn-status.err{color:var(--sph-bad)}
-.qn-btn{height:24px;border:0;border-radius:var(--sph-radius-sm);background:var(--sph-accent-soft);color:var(--sph-accent);font-family:${FONT};font-size:11px;padding:0 12px;cursor:pointer}
-.qn-btn:hover{background:var(--sph-accent);color:var(--sph-accent-ink)}
-.qn-btn:disabled{opacity:.4;cursor:default;background:var(--sph-accent-soft);color:var(--sph-accent)}
+${btnCss('.qn-btn', true)}
 
 #${PILL}{position:absolute;z-index:100;top:16px;left:16px;display:inline-flex;align-items:center;gap:6px;height:30px;padding:0 12px;border:1px solid var(--sph-line);border-radius:max(var(--sph-radius),2px);background:var(--sph-float);backdrop-filter:blur(6px);color:var(--sph-strong);font-size:12px;letter-spacing:.5px;text-transform:uppercase;cursor:pointer;box-shadow:0 6px 18px #0008}
 #${PILL}:hover,#${PILL}.open{background:var(--sph-accent);color:var(--sph-accent-ink)}

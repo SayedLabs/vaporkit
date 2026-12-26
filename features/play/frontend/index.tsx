@@ -341,7 +341,7 @@ const SettingsPage = () => {
 			{tab === 'library' && <Library {...props} />}
 			{tab === 'look' && <AppearanceSettings s={s} update={update} />}
 			{tab !== 'overview' && tab !== 'look' && (
-				<Field label="Maintenance" description="Put the settings on this tab back to how they came." childrenLayout="below">
+				<Field label="Settings on this tab" description="Put them back to how they came." childrenLayout="below">
 					<ConfirmButton onClick={() => update(resetTab(s, tab))}>Reset this tab</ConfirmButton>
 				</Field>
 			)}

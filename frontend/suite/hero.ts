@@ -35,6 +35,13 @@ export function heroEdge(doc: Document, hero: HTMLElement, host: Element, side: 
 	return Math.max(0, Math.round(d));
 }
 
+/** Bottom of Steam's collection names at the picture's top right corner (screen pixels), 0 when there are none. */
+export function underNames(doc: Document, hero: HTMLElement): number {
+	const names = doc.querySelector('.YK98R-ezaSU-')?.getBoundingClientRect();
+	const pic = hero.getBoundingClientRect();
+	return names?.height && names.top >= pic.top && names.bottom < pic.top + pic.height / 2 ? names.bottom : 0;
+}
+
 /** Nothing of Steam's lies over it (also true when it is scrolled out of sight: nothing to test). */
 function onTop(doc: Document, el: Element): boolean {
 	const view = doc.defaultView;

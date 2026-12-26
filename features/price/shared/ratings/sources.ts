@@ -137,6 +137,11 @@ export async function loadRatings(appid: number, cacheHours: number, force = fal
 		),
 	);
 	if (d.errors.length < jobs.length) memory.set(appid, d);
+	// nobody answered (no connection): an older saved answer is better than nothing
+	if (d.errors.length === jobs.length) {
+		const old = mem ?? asObject<RatingsData>(await be.ratingsCacheGet(name, 30 * 86400).catch(() => ''));
+		if (old?.appid === appid) return { ...old, errors: d.errors };
+	}
 	// Only cache when at least one source answered.
 	if (d.errors.length < jobs.length) be.ratingsCacheSet(name, JSON.stringify(d)).catch(() => {});
 	return d;

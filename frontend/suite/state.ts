@@ -118,7 +118,6 @@ export const isOldUnknown = () => oldUnknown;
 export const oldInfo = () => old;
 export const bootOldInfo = () => bootOld;
 export const suiteSettings = () => suite;
-export const hasStarted = (e: Engine) => started.has(e);
 export const startError = (e: Engine) => failed.get(e);
 
 /** True when the old separate plugin is still turned on in Millennium: the feature then waits, so nothing runs twice. */

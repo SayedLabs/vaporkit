@@ -9,6 +9,8 @@
 //      not tied to the page, so leaving the page mid-call costs nothing.
 // In the client itself (library card, wishlist alerts, settings) `be` is simply the backend.
 
+import { isOffline, OFFLINE } from '../../../frontend/suite/online';
+
 const PLUGIN = 'com.sayedlabs.suite';
 
 /** These answer a store page's own GET fetch() (checked in the client, Nov 2026; POSTs fail CORS preflight). */
@@ -35,7 +37,7 @@ const CLIENT_DIRECT = [
 
 /** GET straight from the client when the host allows it; undefined = use the backend. */
 export async function clientDirect(url: string) {
-	if (!CLIENT_DIRECT.some((re) => re.test(url))) return undefined;
+	if (isOffline() || !CLIENT_DIRECT.some((re) => re.test(url))) return undefined;
 	const r = await direct(url, 'GET', '');
 	return r.status !== 0 ? r : undefined;
 }
@@ -204,11 +206,14 @@ async function account(): Promise<string> {
 	const last = String((await (backend as any).getSteamId().catch(() => '')) || '').replace(/^id:/, '');
 	return /^7656119\d{10}$/.test(last) ? last : '';
 }
+/** Backend calls that ask a web site. */
+const WEB_CALLS = ['priceFetch', 'itadFetch', 'ratingsFetch'];
 const isEmpty = (v: unknown) => v === '' || v == null;
 
 /** A backend call from the client side, with the account's own copy of the data that is kept per account. */
 export async function backendCall(name: string, args: unknown[]): Promise<unknown> {
 	const b = backend as any;
+	if (WEB_CALLS.includes(name) && isOffline()) return { status: 0, body: '', error: OFFLINE };
 	if (name === 'getSteamId') {
 		const now = signedIn();
 		return now ? `id:${now}` : b[name]();

@@ -1,4 +1,5 @@
 // The "Price history" box on a game's Steam store page.
+import { btnCss } from '../../../frontend/suite/btn';
 import { parseMoney } from './spending';
 import { asObject, formatMoney, loadPriceData, loadSettings, PriceData, Target } from '../shared/sources';
 import { convert, countryForCurrency, currencyFor, loadRates, loadRegionRows, Rates, RegionRow } from '../shared/regions';
@@ -29,8 +30,7 @@ const CSS = `
 #${BOX_ID} .sph-v .sph-cut{color:var(--sph-deal);font-size:13px;margin-inline-start:4px;white-space:nowrap;display:inline-block}
 #${BOX_ID} .sph-s{color:var(--sph-muted);font-size:11px;margin-top:2px}
 #${BOX_ID} .sph-range{display:flex;gap:4px;margin:0 0 6px}
-#${BOX_ID} .sph-range button{background:var(--sph-accent-soft);border:0;color:var(--sph-accent);padding:3px 10px;border-radius:2px;cursor:pointer;font-size:12px}
-#${BOX_ID} .sph-range button.on{background:var(--sph-accent);color:var(--sph-accent-ink)}
+${btnCss(`#${BOX_ID} .sph-range button`, true)}
 #${BOX_ID} .sph-chart{position:relative;height:170px}
 #${BOX_ID} .sph-chart svg{width:100%;height:100%;display:block;overflow:visible}
 #${BOX_ID} .sph-tip{position:absolute;pointer-events:none;background:var(--sph-bg);border:1px solid var(--sph-line);padding:5px 8px;border-radius:var(--sph-radius-sm);font-size:12px;color:var(--sph-strong);white-space:nowrap;display:none;z-index:2}

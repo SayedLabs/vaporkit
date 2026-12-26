@@ -1,5 +1,6 @@
 // "Account stats" page: shown over store.steampowered.com/account/history/ when the address ends in
 // #sph-stats (or #sph-wishlist). Nothing is loaded until it is opened.
+import { btnCss } from '../../../frontend/suite/btn';
 import { asObject, formatMoney } from '../shared/sources';
 import { Settings } from '../shared/settings';
 import { Deal, isAlert, WishState } from '../shared/wishlist';
@@ -105,8 +106,7 @@ const CSS = `
 #${ID} .ss-rows div b{color:var(--sph-strong);font-weight:normal}
 #${ID} .ss-sep{border-top:1px solid var(--sph-line);margin:18px 0 14px}
 #${ID} .ss-big{font-size:30px;color:var(--sph-strong);font-weight:300;margin:2px 0 10px}
-#${ID} .ss-btn{background:var(--sph-accent-soft);color:var(--sph-accent);border:0;border-radius:var(--sph-radius-sm);padding:5px 12px;cursor:pointer;font-size:12px}
-#${ID} .ss-btn:hover,#${ID} .ss-btn.on{background:var(--sph-accent);color:var(--sph-accent-ink)}
+${btnCss(`#${ID} .ss-btn`)}
 #${ID} .ss-list{display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:6px}
 #${ID} .ss-wide{grid-template-columns:repeat(auto-fill,minmax(440px,1fr))}
 #${ID} .ss-wide .ss-gn{min-width:120px}
@@ -238,7 +238,7 @@ function backlogCard(lib: { games: LibGame[] } | undefined, opts: { sort: string
 					`<a class="ss-g" href="https://store.steampowered.com/app/${x.a}/"><img loading="lazy" src="${capsule(x.a)}"><span class="ss-gn">${esc(x.n)}</span><span class="ss-gs">${x.m ? hours(x.m) : x.p ? esc(day(x.p)) : ''}</span></a>`,
 			)
 			.join('')}</div>` +
-		(list.length > shown.length ? `<div style="margin-top:10px"><button class="ss-btn" data-act="all">Show all ${fmt(list.length)}</button></div>` : '') +
+		(list.length > shown.length ? `<div style="margin-top:10px;text-align:center"><button class="ss-btn" data-act="all">Show all ${fmt(list.length)}</button></div>` : '') +
 		`</div>`
 	);
 }

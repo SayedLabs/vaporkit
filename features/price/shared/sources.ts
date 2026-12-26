@@ -6,6 +6,7 @@
 import { PricePoint } from './stats';
 import { normalizeSettings, Settings } from './settings';
 import { be, httpsUrl } from './net';
+import { OFFLINE } from '../../../frontend/suite/online';
 
 export type Money = { price: number; regular: number; cut: number };
 
@@ -53,7 +54,7 @@ async function call(fn: () => Promise<unknown>, what: string, retries = 3): Prom
 	for (let attempt = 0; ; attempt++) {
 		const res = asObject<Reply>(await fn());
 		if (!res) throw new Error(`${what}: no response`);
-		if (res.error) throw new Error(`${what}: ${res.error}`);
+		if (res.error) throw new Error(res.error === OFFLINE ? OFFLINE : `${what}: ${res.error}`);
 		if (res.status === 429 && attempt < retries) {
 			const wait = Math.max(Number(res.retry_after) || 0, 4 * 3 ** attempt);
 			await sleep(Math.min(wait, 60) * 1000);
@@ -233,7 +234,13 @@ function toStoreCurrency(data: PriceData, sp: { currency: string; final: number;
 	if (sp.currency === from && !regionalUsd(data.country, from, sp.initial, itadRegular)) return;
 	if (itadRegular && sp.initial > 0) {
 		const f = sp.initial / itadRegular;
-		const conv = (v: number) => Math.round(v * f * 100) / 100;
+		// rounding on both sides can leave the very same price a cent apart: then it is the store's own
+		const near = 0.011 + f * 0.005;
+		const conv = (v: number) => {
+			const n = v * f;
+			const own = [sp.final, sp.initial].find((p) => Math.abs(p - n) <= near);
+			return own ?? Math.round(n * 100) / 100;
+		};
 		if (data.lowest) data.lowest = { ...data.lowest, price: conv(data.lowest.price), regular: conv(data.lowest.regular) };
 		data.history = data.history.map((p) => ({ ...p, price: conv(p.price), regular: conv(p.regular) }));
 		data.convertedFrom = from === sp.currency ? 'US' : from;

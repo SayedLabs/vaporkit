@@ -2,6 +2,7 @@
 // Everything that talks to the backend or to Steam lives here; the windows only show it.
 import { ALL_KINDS, Change, DEFAULTS, HISTORY_HARD_MAX, HISTORY_MAX, isKind, Kind, kindInfo, Motion, normalize, Settings, Tag } from '../shared/settings';
 import { mainWindowDoc } from '../../../frontend/suite/pulse';
+import { isOffline } from '../../../frontend/suite/online';
 
 const W = window as any;
 const TAG = '[SteamGrid Artwork]';
@@ -205,6 +206,7 @@ export async function api(path: string): Promise<any> {
 /** The whole answer ({data, total, page, limit} for picture lists). */
 export async function apiBody(path: string): Promise<any> {
 	if (cache.has(path)) return cache.get(path);
+	if (isOffline()) throw new SgdbError('net');
 	let res: any;
 	for (let i = 0; i < 2; i++) {
 		res = parse(await backend.sgApi(path).catch((e: any) => ({ status: 0, body: 'net:' + e })));

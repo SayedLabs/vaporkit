@@ -1,5 +1,7 @@
 // Background scan: reads the Steam account pages through the Lua backend
 // (using the user's existing Steam login cookies), without opening any page.
+import { mine } from '../../../frontend/suite/account';
+import { isOffline, OFFLINE } from '../../../frontend/suite/online';
 import { ChromeDevToolsProtocol } from 'millennium';
 import {
 	asObject,
@@ -103,7 +105,7 @@ function cursorParams(cursor: Record<string, any>) {
  *  (the backend checks the setting and refuses otherwise). The purchase history page is never saved. */
 async function debug(name: string, html: string) {
 	try {
-		await backend.saveGiftDebug(name, html.slice(0, 3_000_000));
+		await mine(() => backend.saveGiftDebug(name, html.slice(0, 3_000_000)));
 	} catch {}
 }
 
@@ -121,7 +123,7 @@ function moreHtml(json: any, what: string): string {
 }
 
 async function save(source: string, rows: GiftRow[]) {
-	if ((await backend.saveGiftSource(source, JSON.stringify(rows))) !== true) throw new Error('Could not save ' + source);
+	if ((await mine(() => backend.saveGiftSource(source, JSON.stringify(rows)))) !== true) throw new Error('Could not save ' + source);
 }
 
 /** Licenses: every product on the account with how it was acquired (paged, ~100 per page). */
@@ -302,6 +304,7 @@ export async function runBackgroundScan() {
 	set({ running: true, step: 'Starting...', error: undefined, counts: {} });
 	const errors: string[] = [];
 	try {
+		if (isOffline()) throw new Error(OFFLINE);
 		const cookies = await getCookies();
 		const steamId: string = (window as any).App?.m_CurrentUser?.strSteamID ?? '';
 		const ctx: Ctx = {

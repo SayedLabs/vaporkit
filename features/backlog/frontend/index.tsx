@@ -1,3 +1,4 @@
+import { mine } from '../../../frontend/suite/account';
 import { ColorRow, ConfirmButton, DialogButton, Dropdown, Field, Msg, Section, Tabs, TextField, Toggle } from '../../../frontend/suite/ui';
 import { useEffect, useReducer, useRef, useState } from 'react';
 import {
@@ -674,7 +675,7 @@ const LibraryTab = ({ setMsg }: MsgProps) => {
 						onClick={() =>
 							run(async () => {
 								// if the saved file couldn't be read, back up the file itself, not the empty list in memory
-								const p = isLoadFailed() ? await backend.blBackupFile() : await backend.blBackup(JSON.stringify({ v: 1, games: getBacklog() }));
+								const p = isLoadFailed() ? await mine(() => backend.blBackupFile()) : await mine(() => backend.blBackup(JSON.stringify({ v: 1, games: getBacklog() })));
 								return p ? `Backup saved: ${p}` : 'Could not save the backup.';
 							})
 						}
@@ -686,7 +687,7 @@ const LibraryTab = ({ setMsg }: MsgProps) => {
 					</ConfirmButton>
 					<ConfirmButton disabled={isLoadFailed()} style={auto} ask="Press again to clear" onClick={() =>
 							run(async () => {
-								const p = await backend.blBackup(JSON.stringify({ v: 1, games: getBacklog() }));
+								const p = await mine(() => backend.blBackup(JSON.stringify({ v: 1, games: getBacklog() })));
 								if (!p) return 'Nothing was cleared: the backup could not be saved first.';
 								replaceBacklog(normalizeBacklog({}));
 								return `All statuses cleared. A backup was saved first: ${p}`;

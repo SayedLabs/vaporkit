@@ -3,6 +3,7 @@
 import { asObject, itad, listFor, loadSettings, pub, regionalUsd } from './sources';
 import { Settings } from './settings';
 import { be } from './net';
+import { isOffline, OFFLINE } from '../../../frontend/suite/online';
 import { convert, countryCurrency, currencyFor, loadRates, Rates } from './regions';
 
 const STEAM_SHOP = 61;
@@ -375,6 +376,7 @@ export async function checkWishlist(): Promise<{ state: WishState; fresh: Deal[]
 		// a target set or changed since the last check starts fresh: it alerts even at a price already told
 		// (done before anything that can fail, so a failed check doesn't lose it)
 		for (const [id, t] of Object.entries(targets)) if (t.at && t.at > (prev?.at ?? 0)) delete base.notified[id];
+		if (isOffline()) throw new Error(OFFLINE);
 		const ids = await wishlistIds();
 		base.total = ids?.length ?? 0;
 		if (!ids) {

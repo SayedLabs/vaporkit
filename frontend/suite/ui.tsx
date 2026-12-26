@@ -84,9 +84,9 @@ export const Field = ({ label, description, children, childrenLayout }: { label?
 	const kids = Children.toArray(children);
 	const only = kids.length === 1 && isValidElement(kids[0]) ? (kids[0] as any).type : undefined;
 	const isButton = (t: unknown) => t === DialogButton || t === ConfirmButton;
-	// one or two buttons side by side belong at the end of the row too
+	// up to three buttons side by side belong at the end of the row too
 	const inner = only === 'div' ? Children.toArray((kids[0] as any).props.children) : [];
-	const pair = inner.length > 0 && inner.length < 3 && inner.every((k) => isValidElement(k) && isButton(k.type));
+	const pair = inner.length > 0 && inner.length < 4 && inner.every((k) => isValidElement(k) && isButton(k.type));
 	const side = only === Toggle || isButton(only) || pair ? 'end' : only === Dropdown ? 'pick' : childrenLayout === 'inline' ? 'end' : 'below';
 	return (
 		<div className={`vk-row ${side}`}>
@@ -139,6 +139,23 @@ export function OrderList<T extends { id: string; on: boolean }>({ items, name, 
 		</div>
 	);
 }
+
+/** Several switches that belong together, two on a row: name on one side, switch on the other. */
+export const Ticks = ({ items, disabled, onChange }: { items: { id: string | number; label: string; on: boolean; hint?: string }[]; disabled?: boolean; onChange: (id: any, on: boolean) => void }) => {
+	const id = useNameId();
+	return (
+		<div className="vk-ticks">
+			{items.map((it) => (
+				<div key={it.id} title={it.hint}>
+					<span id={`${id}-${it.id}`}>{it.label}</span>
+					<NameId.Provider value={`${id}-${it.id}`}>
+						<Toggle value={it.on} disabled={disabled} onChange={(v) => onChange(it.id, v)} />
+					</NameId.Provider>
+				</div>
+			))}
+		</div>
+	);
+};
 
 /** A choice out of many, all visible at once (countries). */
 export const Chip = ({ on, disabled, onClick, children }: { on: boolean; disabled?: boolean; onClick: () => void; children: ReactNode }) => (
@@ -247,7 +264,7 @@ export const UI_CSS = `
 .vk-col button[aria-pressed=true],.vk-col button:focus-visible{outline:2px solid var(--sph-accent,#1a9fff);outline-offset:2px}
 .vk-in::placeholder{color:var(--sph-muted,#8f98a0)}
 .vk-row{box-sizing:border-box;display:grid;gap:10px 20px;align-items:center;min-height:62px;margin:0 0 8px;padding:13px 16px;border-radius:var(--sph-radius,4px);background:var(--sph-fill,rgba(255,255,255,.05));box-shadow:inset 0 0 0 1px var(--sph-line,rgba(255,255,255,.07))}
-.vk-row.end{grid-template-columns:minmax(0,1fr) auto}
+.vk-row.end{grid-template-columns:minmax(0,1fr) fit-content(68%)}
 .vk-row.pick{grid-template-columns:minmax(0,1fr) minmax(0,320px)}
 .vk-row.below{grid-template-columns:minmax(0,1fr)}
 .vk-tx{min-width:0}
@@ -255,11 +272,12 @@ export const UI_CSS = `
 .vk-d{margin-top:2px;color:var(--sph-muted,#8f98a0);font-size:12.5px;line-height:1.45;overflow-wrap:anywhere}
 .vk-c{min-width:0}
 .vk-row.end>.vk-c{display:flex;align-items:center;justify-content:flex-end;gap:8px}
+.vk-row.end>.vk-c>div{justify-content:flex-end}
 .vk-dd{min-width:0;width:100%}
 .vk-dd>*{width:100%!important;min-width:0!important;max-width:none!important;margin:0!important}
-.vk-dd .DialogDropDown{box-sizing:border-box!important;width:100%!important;min-width:0!important;height:34px!important;min-height:0!important;margin:0!important;padding:0 12px!important;display:flex!important;align-items:center;border:1px solid var(--sph-line,rgba(255,255,255,.12))!important;border-radius:max(var(--sph-radius-sm,4px),3px)!important;background:var(--sph-tile,rgba(0,0,0,.25))!important;color:var(--sph-strong,#fff)!important;font-size:13px!important}
+.vk-dd .DialogDropDown{box-sizing:border-box!important;width:100%!important;min-width:0!important;height:auto!important;min-height:34px!important;margin:0!important;padding:3px 12px!important;display:flex!important;align-items:center;border:1px solid var(--sph-line,rgba(255,255,255,.12))!important;border-radius:max(var(--sph-radius-sm,4px),3px)!important;background:var(--sph-tile,rgba(0,0,0,.25))!important;color:var(--sph-strong,#fff)!important;font-size:13px!important}
 .vk-dd .DialogDropDown:hover,.vk-dd .DialogDropDown:focus{border-color:var(--sph-accent,#1a9fff)!important}
-.vk-dd .DialogDropDown_CurrentDisplay{flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;color:inherit!important;font-size:13px!important}
+.vk-dd .DialogDropDown_CurrentDisplay{flex:1;min-width:0;height:auto!important;display:-webkit-box!important;-webkit-box-orient:vertical;-webkit-line-clamp:3;white-space:normal!important;overflow:hidden;overflow-wrap:anywhere;line-height:1.3!important;color:inherit!important;font-size:13px!important}
 .vk-tabs{display:grid;gap:4px;margin:0 0 14px;padding:4px;border-radius:calc(max(var(--sph-radius-sm,4px),3px) + 3px);background:var(--sph-tile,rgba(0,0,0,.25));box-shadow:inset 0 0 0 1px var(--sph-line,rgba(255,255,255,.07))}
 .vk-tabs button{all:unset;box-sizing:border-box;height:32px;line-height:32px;padding:0 8px;border-radius:max(var(--sph-radius-sm,4px),3px);text-align:center;cursor:pointer;color:var(--sph-muted,#8f98a0);font-size:13px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;transition:background .12s,color .12s}
 .vk-tabs button:hover{color:var(--sph-strong,#fff);background:var(--sph-fill,rgba(255,255,255,.06))}
@@ -289,5 +307,10 @@ export const UI_CSS = `
 .vk-msg.bad span{box-shadow:inset 0 0 0 1px var(--sph-bad,#ff5a5a),0 8px 24px rgba(0,0,0,.45)}
 .vk-sec{margin:20px 0 8px;color:var(--sph-muted,#8f98a0);font-size:11.5px;font-weight:600;letter-spacing:1.2px;text-transform:uppercase}
 .vk-sec:first-child{margin-top:2px}
-@media (max-width:1100px){.vk-row.pick{grid-template-columns:minmax(0,1fr) minmax(0,220px)}}
+@media (max-width:1100px){.vk-row.pick{grid-template-columns:minmax(0,1fr) minmax(0,250px)}}
+@media (max-width:860px){.vk-tabs{display:flex;flex-wrap:wrap}.vk-tabs button{flex:1 1 auto}}
+@media (max-width:760px){.vk-row.pick{grid-template-columns:minmax(0,1fr)}}
+.vk-ticks{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px}
+.vk-ticks>div{display:flex;align-items:center;justify-content:space-between;gap:10px;min-width:0;padding:6px 10px;border-radius:max(var(--sph-radius-sm,4px),3px);background:var(--sph-tile,rgba(0,0,0,.25))}
+.vk-ticks span{min-width:0;overflow-wrap:anywhere}
 `;

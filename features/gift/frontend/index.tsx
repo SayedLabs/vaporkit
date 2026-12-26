@@ -1,3 +1,4 @@
+import { mine } from '../../../frontend/suite/account';
 import { ConfirmButton, DialogButton, Field, Section, Toggle } from '../../../frontend/suite/ui';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { asObject, giftDate, GiftRow, MAX_NOTE, mergeGifts, withNote } from '../shared/gifts';
@@ -21,7 +22,7 @@ interface GiftData {
 }
 
 async function loadGifts(): Promise<GiftData> {
-	const raw = asObject<Record<string, any>>(await timed('panel getGiftSources', backend.getGiftSources())) ?? {};
+	const raw = asObject<Record<string, any>>(await timed('panel getGiftSources', mine(() => backend.getGiftSources()))) ?? {};
 	const { updated_at, ...sources } = raw;
 	const unreadable = ['manual', 'notes'].filter((k) => sources[k] === '!unreadable');
 	for (const k of Object.keys(sources)) {
@@ -39,7 +40,7 @@ async function saveManualSender(manual: GiftRow[], gift: GiftRow, person: string
 	const rest = manual.filter((m) => !(m.game === gift.game && m.ts === gift.ts));
 	const name = person.trim();
 	if (name) rest.push({ direction: 'received', game: gift.game, person: name, date: gift.date, ts: gift.ts, source: 'manual' });
-	if ((await backend.saveGiftSource('manual', JSON.stringify(rest))) !== true) throw new Error('Could not save the sender name');
+	if ((await mine(() => backend.saveGiftSource('manual', JSON.stringify(rest)))) !== true) throw new Error('Could not save the sender name');
 }
 
 const shortError = (e: string) => e.replace(/https?:\/\/[^\s\]]+/g, (u) => u.split('?')[0].replace(/\/profiles\/\d+/, '/profiles/…'));
@@ -205,7 +206,7 @@ const GiftHistoryPage = () => {
 
 	const clear = async () => {
 		try {
-			await backend.clearGiftSources();
+			await mine(() => backend.clearGiftSources());
 		} catch (e) {
 			setError(String(e));
 		}
@@ -246,7 +247,7 @@ const GiftHistoryPage = () => {
 		if (text.trim() === (g.note ?? '')) return;
 		try {
 			await saveTyped('notes', async (d) => {
-				if ((await backend.saveGiftSource('notes', JSON.stringify(withNote(d.notes, g, text)))) !== true) throw new Error('Could not save the note');
+				if ((await mine(() => backend.saveGiftSource('notes', JSON.stringify(withNote(d.notes, g, text))))) !== true) throw new Error('Could not save the note');
 			});
 		} catch (e) {
 			setError(said(e));

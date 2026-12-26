@@ -1,5 +1,6 @@
 // Backlog data + settings, kept in memory and saved to <Steam>/millennium-backlog-tracker/*.json.
 // One store shared by the settings page and the Library code (same JS context), so both always agree.
+import { mine } from '../../../frontend/suite/account';
 import { DEFAULT_LOOK, Look, normalizeLook, normalizeStatusColors, STATUS_KEYS, StatusColorChoice, StatusKey } from './theme';
 import { SortMode, SORT_IDS } from './list';
 import { LIMITS, Pool, POOL_IDS } from './next';
@@ -251,7 +252,7 @@ const UNOPENED_MSG = 'Your saved backlog could not be opened (another program ma
 const FAIL = '\u0000fail';
 const badRead = (r: unknown) => r === FAIL || r === '!unreadable';
 /** one saved file as text; FAIL when the call itself failed */
-const readFile = (what: 'backlog' | 'settings'): Promise<unknown> => backend.blRead(what).catch(() => FAIL);
+const readFile = (what: 'backlog' | 'settings'): Promise<unknown> => (what === 'backlog' ? mine(() => backend.blRead(what)) : backend.blRead(what)).catch(() => FAIL);
 
 let retrying = false;
 /** A file that could not be read at start (held by another program for a moment): look again after 2 s, 10 s and 60 s. */
@@ -348,8 +349,7 @@ function saveBacklogSoon() {
 	clearTimeout(saveTimer);
 	if (loadFailed) return;
 	saveTimer = setTimeout(() => {
-		backend
-			.blWrite('backlog', JSON.stringify({ v: 1, games: backlog }))
+		mine(() => backend.blWrite('backlog', JSON.stringify({ v: 1, games: backlog })))
 			.then((ok: unknown) => saved(ok, 'backlog'))
 			.catch(() => saved(false, 'backlog'));
 	}, 300);
@@ -370,7 +370,7 @@ export function setStatus(appid: number, s: Status | undefined, name?: string) {
 /** Damaged backlog.json: copy it to backups/, then start with an empty backlog. */
 export async function recoverFromDamage(): Promise<string> {
 	if (!damaged) return '';
-	const p = await backend.blBackupFile();
+	const p = await mine(() => backend.blBackupFile());
 	if (!p) return '';
 	damaged = loadFailed = false;
 	loadErr = '';

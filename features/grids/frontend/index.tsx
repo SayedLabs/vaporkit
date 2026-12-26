@@ -1,5 +1,5 @@
 // SteamGrid Artwork: its page in the Vaporkit settings window, and its start.
-import { DialogButton, Dropdown, Field, Msg, Tabs, Toggle } from '../../../frontend/suite/ui';
+import { DialogButton, Dropdown, Field, Msg, Tabs, Ticks, Toggle } from '../../../frontend/suite/ui';
 import { useEffect, useMemo, useState } from 'react';
 import { Kind, KINDS, kindInfo, Settings, STEAM_KINDS } from '../shared/settings';
 import {
@@ -294,14 +294,7 @@ function Bulk({ s, set }: { s: Settings; set: (n: Settings) => void }) {
 				<Dropdown rgOptions={list.map((c) => ({ data: c.id, label: `${c.name} (${c.count})` }))} selectedOption={coll} onChange={(o: any) => set({ ...s, bulkCollection: o.data })} disabled={p.running} />
 			</Field>
 			<Field label="What to change" childrenLayout="below">
-				<div style={{ display: 'grid', gridTemplateColumns: 'repeat(2, minmax(0, 1fr))', gap: 6, width: '100%' }}>
-					{KINDS.filter((k) => STEAM_KINDS.includes(k.kind)).map((k) => (
-						<div key={k.kind} style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8, padding: '6px 10px', borderRadius: 6, background: TILE }}>
-							<span>{k.name}</span>
-							<Toggle value={s.bulkKinds.includes(k.kind)} disabled={p.running} onChange={(v) => toggleKind(k.kind, v)} />
-						</div>
-					))}
-				</div>
+				<Ticks disabled={p.running} items={KINDS.filter((k) => STEAM_KINDS.includes(k.kind)).map((k) => ({ id: k.kind, label: k.name, on: s.bulkKinds.includes(k.kind) }))} onChange={toggleKind} />
 			</Field>
 			<Field label="Leave my own artwork alone" description="Skip a picture when the game already has a custom one of that kind." childrenLayout="inline">
 				<Toggle value={s.skipCustom} disabled={p.running} onChange={(v) => set({ ...s, skipCustom: v })} />

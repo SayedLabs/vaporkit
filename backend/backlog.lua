@@ -3,6 +3,7 @@ local millennium = require("millennium")
 local utils      = require("utils")
 local fs         = require("fs")
 local json_ok, json = pcall(require, "json")
+local account    = require("account")
 
 local M = {}
 
@@ -10,6 +11,12 @@ local function data_dir()
     local dir = fs.join(millennium.steam_path(), "millennium-backlog-tracker")
     fs.create_directories(dir)
     return dir
+end
+
+-- the backlog itself is one account's; the settings and the game lengths are for everyone on this PC
+local function dir_of(name)
+    if name == "backlog" then return account.dir(data_dir()) end
+    return data_dir()
 end
 
 local NAMES = { settings = true, backlog = true, diag = true, hltb = true }
@@ -41,7 +48,9 @@ end
 function blRead(name)
     name = tostring(name)
     if not NAMES[name] then return "" end
-    local path = fs.join(data_dir(), name .. ".json")
+    local dir = dir_of(name)
+    if not dir then return UNREADABLE end
+    local path = fs.join(dir, name .. ".json")
     local raw = read(path)
     -- a crash mid-save can leave only the temp copy, or a broken main file, behind
     local function good(r)
@@ -66,7 +75,9 @@ function blWrite(name, json)
     name = tostring(name)
     json = tostring(json or "")
     if not NAMES[name] or #json > 4000000 then return false end
-    local path = fs.join(data_dir(), name .. ".json")
+    local dir = dir_of(name)
+    if not dir then return false end
+    local path = fs.join(dir, name .. ".json")
     local tmp = path .. ".tmp"
     pcall(fs.remove, tmp) -- an old temp file must not make a failed write look successful
     if not write(tmp, json) then return false end
@@ -87,8 +98,9 @@ end
 ---@return string
 function blBackup(json)
     json = tostring(json or "")
-    if #json > 4000000 then return "" end
-    local dir = fs.join(data_dir(), "backups")
+    local home = dir_of("backlog")
+    if not home or #json > 4000000 then return "" end
+    local dir = fs.join(home, "backups")
     fs.create_directories(dir)
     local path = fs.join(dir, "backlog-" .. os.date("%Y-%m-%d_%H%M%S") .. ".json")
     return write(path, json) and path or ""
@@ -98,9 +110,11 @@ end
 --- Copy the saved backlog file itself into backups/ (used when it could not be read into the plugin).
 ---@return string
 function blBackupFile()
-    local src = fs.join(data_dir(), "backlog.json")
+    local home = dir_of("backlog")
+    if not home then return "" end
+    local src = fs.join(home, "backlog.json")
     if not fs.exists(src) then return "" end
-    local dir = fs.join(data_dir(), "backups")
+    local dir = fs.join(home, "backups")
     fs.create_directories(dir)
     local path = fs.join(dir, "backlog-" .. os.date("%Y-%m-%d_%H%M%S") .. "-copy.json")
     local ok, res = pcall(fs.copy, src, path)

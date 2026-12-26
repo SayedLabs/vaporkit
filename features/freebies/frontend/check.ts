@@ -6,6 +6,7 @@
 // client to store.steampowered.com, the same ones Steam's own store pages make: no backend work, no page is opened,
 // and nothing is sent anywhere else.
 import { ChromeDevToolsProtocol } from 'millennium';
+import { isOffline, OFFLINE, onBackOnline } from '../../../frontend/suite/online';
 import { Answer, Offer, Owned, parseAnswer, parseDetails, parseOwned, parseSearch, Row } from '../shared/offers';
 import { claimable, emit, getLog, Item, mapLog, saveLog, settings, Status, steamId } from '../shared/store';
 import { showNotice, stopNotice } from './toast';
@@ -25,6 +26,7 @@ class SlowDown extends Problem {}
 const SIGN_IN = 'Steam is not signed in to its store yet. Open the Store once, then check again.';
 
 async function ask(path: string, init: RequestInit = {}): Promise<{ status: number; body: string }> {
+	if (isOffline()) throw new Problem(OFFLINE);
 	const c = new AbortController();
 	const t = setTimeout(() => c.abort(), 20000);
 	try {
@@ -340,9 +342,13 @@ export function start() {
 		} else tick();
 	}, FIRST);
 	set({ next: Date.now() + FIRST, error: undefined });
+	// the last check failed: once the connection is back it doesn't wait for its turn
+	stopNet = onBackOnline(() => prog.error && failed && !prog.running && !early && schedule(2000));
 }
 
+let stopNet: (() => void) | undefined;
 export function stop() {
+	stopNet?.();
 	on = false;
 	run++;
 	clearTimeout(timer);

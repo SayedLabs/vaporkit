@@ -1,0 +1,33 @@
+// Notes, the backlog, gifts and achievement points belong to one Steam account (backend/account.lua). Everything
+// that reads or writes them goes through `mine`, which first tells the backend whose files to use.
+
+let current = '';
+let asking: Promise<void> | undefined;
+const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
+
+/** SteamID of the account signed in to Steam ('' while Steam can't say). */
+function signedIn(): string {
+	const id = String((window as any).App?.m_CurrentUser?.strSteamID ?? '');
+	return /^7656119\d{10}$/.test(id) ? id : '';
+}
+
+async function choose() {
+	let missing = 0;
+	for (let i = 0; !current; i++) {
+		const id = signedIn();
+		// a call that isn't there: this file is newer than the running backend (updated, Steam not restarted yet).
+		// That backend only knows one set of files, so go on with it.
+		const ok = id && (await (backend as any).vkAccount(`id:${id}`).catch(() => ++missing > 2));
+		if (ok === true) current = id;
+		else await sleep(i < 60 ? 500 : 5000);
+	}
+}
+
+/** Runs a backend call on the signed-in account's files. Waits until Steam knows who that is. */
+export async function mine<T>(call: () => Promise<T>): Promise<T> {
+	if (!current) await (asking ??= choose());
+	const now = signedIn();
+	// what is in memory belongs to the account before: never mix the two
+	if (now && now !== current) throw new Error('Another account signed in. Restart Steam to use its data.');
+	return call();
+}

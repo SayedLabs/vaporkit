@@ -10,6 +10,7 @@ import { applyTheme, DEFAULT_THEME, Theme } from '../shared/theme';
 import { getCollection } from '../../../frontend/suite/ready';
 import { onPulse, onWebPage } from '../../../frontend/suite/pulse';
 import { cornerBottom } from '../../../frontend/suite/notice';
+import { onBackOnline } from '../../../frontend/suite/online';
 
 const W = window as any;
 
@@ -207,6 +208,8 @@ const RETRY = 30 * 60 * 1000;
 const NO_COUNTRY = 5 * 60 * 1000;
 /** failed checks in a row (a few are tried again after RETRY, then back to the normal interval) */
 let failed = 0;
+/** the connection came back after a failed check */
+let retryNow = false;
 
 export async function runWishlistCheck() {
 	if (running) return undefined;
@@ -230,7 +233,8 @@ async function tick() {
 		const wait = (err: unknown) => (err && failed < 3 ? Math.min(every, RETRY) : every);
 		const prev = await loadWishState();
 		const due = (prev?.at ?? 0) + (prev?.noCountry ? NO_COUNTRY : wait(prev?.error));
-		if (Date.now() >= due) {
+		if (retryNow || Date.now() >= due) {
+			retryNow = false;
 			const st = await runWishlistCheck();
 			// waiting for the store country is not a failed check
 			if (st?.noCountry) return schedule(NO_COUNTRY);
@@ -253,6 +257,15 @@ export function startBackground(opts: { ratings?: boolean } = {}) {
 	// a changed wishlist setting (alerts on, another interval) counts at once, not when the old timer ends
 	window.addEventListener('sph-settings', () => timer !== undefined && schedule(2000));
 	// Wait well past Steam's and Millennium's own startup.
+	// the last check failed: once the connection is back it doesn't wait for its turn
+	onBackOnline(() => {
+		void loadWishState().then((st) => {
+			if (!st?.error || st.noCountry || timer === undefined) return;
+			failed = 0;
+			retryNow = true;
+			schedule(2000);
+		}).catch(() => {});
+	});
 	setTimeout(async () => {
 		try {
 			const s = await loadSettings();
