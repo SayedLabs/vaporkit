@@ -129,9 +129,15 @@ Most features keep their data in their own folder under Steam (`Steam\millennium
 - On a new install every feature is on, and so is a feature that an update adds; turn off what you don't want on the Overview page.
 - The on/off choices are kept in `Steam\millennium-sayedlabs-suite\settings.json`.
 
+## Updates
+
+When a new version is out, a notice at the bottom of Steam and the Overview page say so. Press **Update**, then **Restart Steam**. **General > Updates** shows your version and lets you check right away or switch the daily check off.
+
+Vaporkit only ever installs its own newest release from its GitHub page, and only after the file matches the checksum GitHub gives for it. Your settings and data stay as they are. The version you had is kept as `Steam\millennium-sayedlabs-suite\vaporkit-previous.star`: to go back, close Steam and put it in place of the file in `Steam\millennium\plugins`.
+
 ## What goes online
 
-No account, no tracking, no server of the plugin's own. A feature that is off contacts nothing. These services are contacted, only by the feature named:
+No account, no tracking, no server of the plugin's own. A feature that is off contacts nothing. These services are contacted, only for what is named:
 
 | Service | When | What is sent |
 |---|---|---|
@@ -141,6 +147,7 @@ No account, no tracking, no server of the plugin's own. A feature that is off co
 | `open.er-api.com` (if it fails: the `@fawazahmed0/currency-api` file on `cdn.jsdelivr.net`) | Daily exchange rates for Region Price Compare, converted prices and wishlist targets | Nothing about you |
 | ProtonDB (`www.protondb.com`) | Game Facts, and its item in Big Picture | App ids |
 | SteamGridDB (`www.steamgriddb.com` and its picture servers) | SteamGrid Artwork, only with your own API key | App ids or the name you search for, and your key |
+| GitHub (`api.github.com`, `github.com` and its download server) | Once a day, to see if a new version of Vaporkit is out (switch: General > Tell me about new versions), and when you press Check now or Update | Nothing about you |
 
 HowLongToBeat, OpenCritic, Metacritic, SteamDB, SteamHunters, YouTube and Google are never contacted by the plugin: they are only links that open when you click them.
 

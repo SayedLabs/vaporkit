@@ -3,7 +3,7 @@
 local logger     = require("logger")
 local millennium = require("millennium")
 
-for _, name in ipairs({ "suite", "prices", "ratings", "gifts", "backlog", "ach", "cleaner", "notes", "playtime", "grids", "presets", "disk", "players", "tweaks" }) do
+for _, name in ipairs({ "suite", "prices", "ratings", "gifts", "backlog", "ach", "cleaner", "notes", "playtime", "grids", "presets", "disk", "players", "tweaks", "update" }) do
     local ok, err = pcall(require, name)
     if not ok then logger:error("Vaporkit: module " .. name .. " failed to load: " .. tostring(err)) end
 end

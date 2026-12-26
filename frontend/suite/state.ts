@@ -19,6 +19,8 @@ export interface SuiteSettings {
 	millButtons: boolean;
 	/** the language of Vaporkit's own text */
 	lang: Lang;
+	/** look for a new version of Vaporkit once a day, and say so */
+	updates: boolean;
 }
 
 export interface OldInfo {
@@ -81,6 +83,7 @@ function normalize(raw: any, legacyMill = !!raw): SuiteSettings {
 		header: raw?.header !== false,
 		millButtons: typeof raw?.millButtons === 'boolean' ? raw.millButtons : legacyMill,
 		lang: normalizeLang(raw?.lang),
+		updates: raw?.updates !== false,
 	};
 }
 
@@ -249,6 +252,15 @@ export async function setLang(lang: Lang) {
 	emit();
 }
 
+/** Look for new versions of Vaporkit by itself, or only when asked. */
+export async function setUpdates(on: boolean) {
+	if (!suite) return;
+	suite = { ...suite, updates: on };
+	emit();
+	await saveSuite();
+	emit();
+}
+
 /** Turn a whole group (or everything) on or off. */
 export async function setMany(keys: FeatKey[], on: boolean) {
 	for (const k of keys) await setFeature(k, on);
@@ -278,7 +290,7 @@ async function firstRun(): Promise<SuiteSettings> {
 		setPrice({ ...p, modules: { prices: false, ratings, stats: false, wishlist: false } });
 		await flushPrice();
 	}
-	return { v: 1, features, setupAt: Date.now(), migrated, header: true, millButtons: false, lang: 'en' };
+	return { v: 1, features, setupAt: Date.now(), migrated, header: true, millButtons: false, lang: 'en', updates: true };
 }
 
 /** the settings file was damaged and had no good copy: set aside, everything on/off starts again */

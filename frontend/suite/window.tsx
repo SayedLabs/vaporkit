@@ -4,7 +4,7 @@ import { Component, ReactNode, useEffect, useRef, useState } from 'react';
 import { Engine, FEATS, Feat, FeatKey, GROUPS, iconSvg } from './registry';
 import {
 	blockedByOld, bootOldInfo, flushAll, hasStarted, isOldUnknown, isOn, isReadOnly, settingsWereDamaged, loadEngine, needsRestart, oldInfo, onChange, refreshOld, saveHasFailed, setFeature,
-	setHeader, setLang, setMany, setMillButtons, startError, suiteSettings,
+	setHeader, setLang, setMany, setMillButtons, setUpdates, startError, suiteSettings,
 } from './state';
 import { loadPrice, priceLoaded, usePrice } from '../../features/price/frontend/store';
 import { applyTheme } from '../../features/price/shared/theme';
@@ -12,13 +12,14 @@ import { onPulse, onWebPage } from './pulse';
 import { LANGS, tr } from './i18n';
 import { liftMenus } from './menulayer';
 import { ARM_MS, restartSteam, runningGame } from './restart';
-import { Field, Section, Toggle, UI_CSS, SLIP } from './ui';
+import { DialogButton, Field, Section, Toggle, UI_CSS, SLIP } from './ui';
+import { checkUpdate, installUpdate, onUpdate, openReleasePage, UpdateError, updateState } from './update';
+import { VERSION } from './version';
 
 export type PageId = 'home' | FeatKey | 'general' | 'look' | 'data';
 
 const W = window as any;
 const ID = 'sls';
-const VERSION = '1.5.4';
 
 function mainPopup(): any {
 	try {
@@ -174,6 +175,7 @@ function FeaturePage({ f }: { f: Feat }) {
 function Notices({ f }: { f?: Feat }) {
 	const old = oldInfo();
 	const out: ReactNode[] = [];
+	if (!f) out.push(<UpdateNote key="up" />);
 	if (isReadOnly())
 		out.push(
 			<div key="ro" className={`${ID}-note warn`}>
@@ -272,6 +274,67 @@ function RestartButton({ wide }: { wide?: boolean }) {
 	);
 }
 
+const UPDATE_ERRORS: Record<UpdateError, string> = {
+	net: "GitHub couldn't be reached. Try again later.",
+	none: 'There is no newer version right now.',
+	bad: "The download wasn't right, so nothing was changed. Try again later.",
+	file: "Vaporkit's own file wasn't found, so it can't be updated from here. Get the new version from its page.",
+	write: "The plugin file couldn't be replaced. Try again, or get the new version from its page.",
+};
+
+function useUpdate() {
+	const [, tick] = useState(0);
+	useEffect(() => onUpdate(() => tick((n) => n + 1)), []);
+	return updateState();
+}
+
+/** The one button that fits: check, update, or restart. */
+function UpdateButtons() {
+	const u = useUpdate();
+	if (u.ready) return <RestartButton />;
+	return (
+		<span className={`${ID}-seg`}>
+			{u.latest && <DialogButton onClick={openReleasePage}>What's new</DialogButton>}
+			{u.latest ? (
+				<DialogButton primary disabled={!!u.busy} onClick={() => void installUpdate()}>
+					{u.busy === 'install' ? 'Updating…' : 'Update'}
+				</DialogButton>
+			) : (
+				<DialogButton disabled={!!u.busy} onClick={() => void checkUpdate(true)}>
+					{u.busy ? 'Checking…' : 'Check now'}
+				</DialogButton>
+			)}
+		</span>
+	);
+}
+
+function updateText(u: ReturnType<typeof updateState>): string {
+	if (u.ready) return `Vaporkit ${u.ready} is installed. Restart Steam to use it.`;
+	if (u.error) return UPDATE_ERRORS[u.error] ?? UPDATE_ERRORS.write;
+	if (u.latest) return `Vaporkit ${u.latest} is out. You have ${VERSION}.`;
+	return u.known ? `You have ${VERSION}, the newest version.` : `You have ${VERSION}.`;
+}
+
+/** On the Overview page, only while there is something to update. */
+function UpdateNote() {
+	const u = useUpdate();
+	if (!u.latest && !u.ready) return null;
+	return (
+		<div className={`${ID}-note`} role="status">
+			<span className="t">{updateText(u)}</span>
+			<UpdateButtons />
+		</div>
+	);
+}
+
+function UpdateRow() {
+	return (
+		<Field label="Version" description={updateText(useUpdate())} childrenLayout="inline">
+			<UpdateButtons />
+		</Field>
+	);
+}
+
 const LangPick = () => (
 	<span className={`${ID}-seg`} role="group" aria-label="Language">
 		{LANGS.map((l) => (
@@ -297,6 +360,11 @@ function GeneralPage() {
 			</Field>
 			<Field label="Millennium buttons" description="Millennium's settings, and its plugins & themes." childrenLayout="inline">
 				<Toggle value={header && !!s?.millButtons} disabled={!header} label="Millennium buttons" onChange={(v) => setMillButtons(v)} />
+			</Field>
+			<Section title="Updates" />
+			<UpdateRow />
+			<Field label="Tell me about new versions" description="Asks GitHub once a day. Nothing is installed until you press Update." childrenLayout="inline">
+				<Toggle value={s?.updates !== false} label="Tell me about new versions" onChange={(v) => setUpdates(v)} />
 			</Field>
 			<Section title="Steam" />
 			<Field label="Restart Steam" description="Saves what Vaporkit has open first. Needed after you add or turn off a plugin." childrenLayout="inline">
@@ -540,7 +608,7 @@ function SuiteWindow({ initial, onClose }: { initial: PageId; onClose: () => voi
 					? 'Where your notes, history and settings are kept, and the older separate plugins.'
 					: 'Where your notes, history and settings are kept.'
 				: page === 'general'
-					? 'Language, the buttons at the top of Steam, and restart.'
+					? 'Language, the buttons at the top of Steam, updates and restart.'
 					: 'Steam tools in one plugin. Turn on only what you use: a feature that is off loads nothing.';
 	const icon = f ? f.icon : page === 'look' ? PALETTE : page === 'data' ? DATA : page === 'general' ? 'M4 7h9M17 7h3M4 17h3M11 17h9M15 5v4M9 15v4' : 'M3 11l9-8 9 8M5 9.5V21h14V9.5M10 21v-6h4v6';
 	const GEAR = 'M4 7h9M17 7h3M4 17h3M11 17h9M15 5v4M9 15v4';
@@ -548,7 +616,7 @@ function SuiteWindow({ initial, onClose }: { initial: PageId; onClose: () => voi
 	// matches what is on screen too: the name in the chosen language
 	const hit = (...parts: string[]) => !words || parts.some((x) => x.toLowerCase().includes(words) || tr(x).toLowerCase().includes(words));
 	const more: [PageId, string, string, string][] = [
-		['general', 'General', GEAR, 'language buttons restart steam'],
+		['general', 'General', GEAR, 'language buttons restart steam update version'],
 		['look', 'Colours & look', PALETTE, 'theme colors'],
 		['data', 'Data & backups', DATA, 'folder files'],
 	];

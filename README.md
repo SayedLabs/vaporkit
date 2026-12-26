@@ -19,6 +19,8 @@ You need Steam with [Millennium](https://steambrew.app). Vaporkit is made and te
 
 Open it with the Vaporkit button at the top of Steam, next to your profile picture.
 
+**Updating:** when a new version is out, Vaporkit tells you. Press **Update**, then restart Steam. Versions before 1.5.4 have no such button: replace the file by hand once.
+
 Some extras need a free key of your own, which stays on your PC: [IsThereAnyDeal](https://isthereanydeal.com) for the price chart and sale stats, and [SteamGridDB](https://www.steamgriddb.com) for artwork.
 
 ## Features
