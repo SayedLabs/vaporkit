@@ -124,8 +124,7 @@ You need [Node.js](https://nodejs.org).
 
 ```
 npm install
-mkdir out
-npx starlight pack --release
+npm run build
 ```
 
 The plugin is written to `out/vaporkit.star`.
