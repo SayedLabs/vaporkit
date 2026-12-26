@@ -219,7 +219,7 @@ function Setup({ s, set, setMsg }: { s: Settings; set: (n: Settings) => void; se
 					}}
 				/>
 			</Field>
-			<Field label="Compact shelf menu" description="Tighter rows in the Library's shelf menu (Favourites, collections…), so more fit without scrolling. Off = Steam's own size." childrenLayout="inline">
+			<Field label="Compact shelf menu" description="Tighter rows in the Library's shelf menu (Favorites, collections…), so more fit without scrolling. Off = Steam's own size." childrenLayout="inline">
 				<Toggle
 					value={s.compactShelf}
 					onChange={(v) => {
@@ -531,7 +531,7 @@ function Backups({ setMsg }: { setMsg: (m: string) => void }) {
 	return (
 		<div>
 			<Field label="Back up now" description="Copies every custom picture of this Steam account (covers, backgrounds, logos, wide covers, icons). Your own backups are kept until you delete them." childrenLayout="below">
-				<div style={{ display: 'flex', gap: 6, width: '100%' }}>
+				<div style={{ display: 'flex', alignItems: 'center', gap: 6, width: '100%' }}>
 					<input className="vk-in" style={{ flex: 1 }} aria-label="Name (optional)" value={name} maxLength={80} placeholder="Name (optional)" onChange={(e) => setName(e.target.value)} onKeyDown={(e) => e.key === 'Enter' && !working && save()} />
 					<DialogButton style={{ ...btn, ...off(working) }} disabled={working} onClick={save}>
 						{busy === 'save' ? 'Saving…' : 'Save'}

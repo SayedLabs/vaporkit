@@ -1,5 +1,6 @@
 // The "Ratings & playtime" card on a game's Steam store page.
 import { asObject, loadRatings, loadSettings, RatingsData, Score } from '../shared/ratings/sources';
+import { OFFLINE } from '../../../frontend/suite/online';
 import { diag } from '../shared/diag';
 import { ItemId, Settings } from '../shared/ratings/settings';
 import { be, httpsUrl } from '../shared/net';
@@ -502,7 +503,9 @@ export async function mountRatingsPanel(appid: number) {
 					wireMine(box, appid, () => load(false));
 				}
 			});
-			const errs = data.errors.length ? `<div class="grh-foot">Some sources did not answer: ${esc(data.errors.join(' · '))}</div>` : '';
+			// without a connection every source says the same: once is enough
+			const offline = data.errors.length > 0 && data.errors.every((x) => x.endsWith(OFFLINE));
+			const errs = offline ? `<div class="grh-foot">${OFFLINE}</div>` : data.errors.length ? `<div class="grh-foot">Some sources did not answer: ${esc(data.errors.join(' · '))}</div>` : '';
 			if (settings.items.some((i) => i.id === 'mine' && i.on)) await loadMine(appid);
 			box.innerHTML = (compact ? renderCompact(data, settings) : renderRings(data, settings)) + errs;
 			wireMine(box, appid, () => load(false));

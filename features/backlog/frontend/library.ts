@@ -614,8 +614,8 @@ async function doSync(): Promise<string> {
 		const have = new Set(collectionIds(c));
 		const add = Array.from(want.keys()).filter((id) => !have.has(id)).map((id) => want.get(id));
 		// Steam shares collections between PCs, and another PC (or account) can have its own backlog in this one: only
-		// games this PC put there are taken out. (Before 1.5.4 that wasn't written down: then a collection known by its id is ours.)
-		const ours = new Set(put[c.id] ?? (known ? Array.from(have) : []));
+		// games this PC wrote down as put there are taken out. (Before 1.5.4 that wasn't written down: then nothing is.)
+		const ours = new Set(put[c.id] ?? []);
 		const remove = Array.from(have).filter((id) => ours.has(id) && !want.has(id)).map((id) => as.GetAppOverviewByAppID?.(id)).filter(Boolean);
 		// (a game that should go but that Steam doesn't know right now stays ours, so the next run tries again)
 		const gone = new Set(remove.map((o: any) => o.appid));

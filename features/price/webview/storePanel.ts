@@ -785,7 +785,8 @@ export async function mountStorePanel(appid: number) {
 			};
 			const reload = () => {
 				const f = box.querySelector('.sph-foot');
-				if (f) f.innerHTML = '<span>Refreshing…</span>';
+				// (without a connection the line stays, with its Refresh)
+				if (f && !isOffline()) f.innerHTML = '<span>Refreshing…</span>';
 				load(true);
 			};
 			ctx.reload = reload;
@@ -815,7 +816,7 @@ export async function mountStorePanel(appid: number) {
 			// one failed request must not leave the box dead: another edition or a new try from here
 			const again = (text: string, force: boolean) => {
 				const f = box.querySelector('.sph-foot');
-				if (f) f.innerHTML = `<span>${text}</span>`;
+				if (f && !(force && isOffline())) f.innerHTML = `<span>${text}</span>`;
 				load(force);
 			};
 			box.querySelector<HTMLSelectElement>('.sph-ed')?.addEventListener('change', (ev) => {
@@ -827,8 +828,8 @@ export async function mountStorePanel(appid: number) {
 	};
 	load(false);
 	// opened (or refreshed) without a connection: load again when it is back
-	onBackOnline(() => {
-		if (!box.isConnected) return;
+	const stop = onBackOnline(() => {
+		if (!box.isConnected) return stop();
 		if (box.dataset.failed === '1') load(false);
 		else if (missed) load(true);
 	});

@@ -148,6 +148,10 @@ function find(s: string, depth: number): string | undefined {
 	// a day or a name with its value ("Dec 22: 1h 5m")
 	if (parts.length > 1) {
 		const done = parts.map((p) => (isName(p) ? undefined : find(p, depth + 1)));
+		// (some are in the dictionary with the dot in front, as pages that show them on their own write them)
+		parts.forEach((p, i) => {
+			if (i && done[i] === undefined && !isName(p)) done[i] = find(`· ${p}`, depth + 1)?.replace(/^· /, '');
+		});
 		return done.some((x) => x !== undefined) ? done.map((x, i) => x ?? value(parts[i])).join(' · ') : sentence(true);
 	}
 	const pair = /^([^:]{1,60}|.*\d.*): (.+)$/.exec(s);

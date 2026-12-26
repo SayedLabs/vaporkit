@@ -393,7 +393,16 @@ function Picker({ appid, initialKind, onClose }: { appid: number; initialKind: K
 	}, [gameId, kind, motion, style, size, mime, nsfw, humor, epilepsy, s.animated, s.nsfw, s.humor, s.epilepsy]);
 
 	// the connection is back: what failed without it is asked for again
-	useEffect(() => (err && gameId ? onBackOnline(() => (setErr(''), loadPage(list.length ? pageRef.current + 1 : 0))) : undefined), [err, gameId]);
+	// (always with the kind and filters of that moment, which can have changed while offline)
+	const retry = useRef<() => void>(() => {});
+	retry.current = () => {
+		if (match.state === 'error') findMatch();
+		else if (err && gameId) {
+			setErr('');
+			loadPage(list.length ? pageRef.current + 1 : 0);
+		}
+	};
+	useEffect(() => onBackOnline(() => retry.current()), []);
 
 	// next page when the end of the list scrolls into view
 	useEffect(() => {
