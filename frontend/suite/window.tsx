@@ -18,7 +18,7 @@ export type PageId = 'home' | FeatKey | 'general' | 'look' | 'data';
 
 const W = window as any;
 const ID = 'sls';
-const VERSION = '1.5.2';
+const VERSION = '1.5.3';
 
 function mainPopup(): any {
 	try {
@@ -29,7 +29,7 @@ function mainPopup(): any {
 }
 
 const CSS = `
-#${ID}-back{position:fixed;inset:0;z-index:9000;background:rgba(0,0,0,.6);display:flex;align-items:center;justify-content:center;font-family:"Motiva Sans",Arial,sans-serif;animation:${ID}-fade .14s ease-out}
+#${ID}-back{position:fixed;inset:0;z-index:9000;-webkit-app-region:no-drag;background:rgba(0,0,0,.6);display:flex;align-items:center;justify-content:center;font-family:"Motiva Sans",Arial,sans-serif;animation:${ID}-fade .14s ease-out}
 @keyframes ${ID}-fade{from{opacity:0}to{opacity:1}}
 #${ID}-win{--b:var(--sph-line,rgba(255,255,255,.09));--r:var(--sph-radius,8px);width:min(1180px,calc(100vw - 40px));height:min(820px,calc(100vh - 40px));display:grid;grid-template-columns:252px minmax(0,1fr);
  background:var(--sph-page,#0f1620);color:var(--sph-text,#c6d4df);border:1px solid var(--b);border-radius:max(var(--r),6px);box-shadow:0 24px 70px rgba(0,0,0,.65);overflow:hidden;font-size:13px;line-height:1.45}
@@ -650,7 +650,11 @@ let opening: Promise<boolean> | undefined;
 /* Store, community and other web pages in the main window are drawn by a separate browser view that sits on top of
    the window's own page, so nothing in the page (whatever its z-index) can cover it. While the settings window is
    open that view is hidden (checked again on every pulse: a page opened from inside the window, or Steam showing the
-   view again by itself), and shown again when the window closes or the main window leaves the web page. */
+   view again by itself), and shown again when the window closes or the main window leaves the web page.
+   Hiding the view is not enough: Steam marks the box under it "pass-through" (app-region), so Windows never gives the
+   page a click there, hidden view or not, and the title bar "drag". Both ignore z-index. That is why the backdrop of
+   this window (and of every other full-size one) has app-region: no-drag. Scripted clicks skip all this: test it with
+   a real mouse. */
 let hidWeb: any;
 let unwatchWeb: (() => void) | undefined;
 /* Where the main window was when the settings window opened. A button inside the window that opens a page
@@ -682,6 +686,9 @@ function syncWebView(): void {
 function showWebView() {
 	const view = hidWeb;
 	hidWeb = undefined;
+	// the main window has left the web page: Steam hides the view itself, and shows it again when you go back.
+	// Shown here it would lie over the Library and take every click.
+	if (!onWebPage()) return;
 	try {
 		view?.SetVisible(true);
 	} catch {}

@@ -1,7 +1,7 @@
 [plugin]
 id = "com.sayedlabs.suite"
 name = "Vaporkit"
-version = "1.5.2"
+version = "1.5.3"
 author = "SayedLabs"
 description = "Steam tools in one plugin: price history, region compare, ratings & HLTB, account stats, wishlist alerts, achievements, playtime, backlog, notes, library cleaner, load more, player count, size on disk, game facts, in-game overlay, Big Picture, free to keep games, library tweaks and gift history. Turn on only what you use."
 

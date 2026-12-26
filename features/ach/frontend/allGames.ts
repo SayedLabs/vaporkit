@@ -11,7 +11,7 @@ const ID = 'sach-all';
 const PAGE = 40;
 
 const CSS = `
-#${ID}{position:fixed;inset:0;z-index:20000;display:flex;align-items:center;justify-content:center;background:rgba(0,0,0,.62);font-family:"Motiva Sans",Arial,sans-serif;color:var(--sph-text);font-size:13px}
+#${ID}{position:fixed;inset:0;z-index:20000;-webkit-app-region:no-drag;display:flex;align-items:center;justify-content:center;background:rgba(0,0,0,.62);font-family:"Motiva Sans",Arial,sans-serif;color:var(--sph-text);font-size:13px}
 #${ID} *{box-sizing:border-box}
 #${ID} .ag-win{width:min(920px,92vw);height:min(760px,86vh);display:flex;flex-direction:column;background:var(--sph-float);border:1px solid var(--sph-line);border-radius:max(var(--sph-radius),4px);box-shadow:0 18px 60px #000c;overflow:hidden}
 #${ID} .ag-head{display:grid;grid-template-columns:32px 1fr 32px;align-items:center;padding:14px 16px;border-bottom:1px solid var(--sph-line)}

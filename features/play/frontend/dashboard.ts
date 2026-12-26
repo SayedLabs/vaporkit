@@ -18,7 +18,7 @@ const ID = 'pti-win';
 const PAGE = 25;
 
 const CSS = `
-#${ID}-back{position:fixed;inset:0;z-index:9000;background:rgba(0,0,0,.62);display:flex;align-items:center;justify-content:center;font-family:"Motiva Sans",Arial,sans-serif}
+#${ID}-back{position:fixed;inset:0;z-index:9000;-webkit-app-region:no-drag;background:rgba(0,0,0,.62);display:flex;align-items:center;justify-content:center;font-family:"Motiva Sans",Arial,sans-serif}
 #${ID}{box-sizing:border-box;width:min(1180px,calc(100vw - 48px));height:calc(100vh - 48px);max-height:980px;display:flex;flex-direction:column;background:var(--sph-page);color:var(--sph-text);border:var(--sph-border);border-radius:max(var(--sph-radius),2px);box-shadow:0 18px 50px #000c;overflow:hidden;font-size:13px}
 #${ID} *{box-sizing:border-box}
 #${ID} button{font:inherit;cursor:pointer;border:0;color:inherit}

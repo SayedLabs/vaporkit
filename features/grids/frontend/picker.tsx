@@ -36,7 +36,7 @@ const svg = (d: string, size = 16) =>
 const Ico = ({ d, size }: { d: string; size?: number }) => <span className="ico" dangerouslySetInnerHTML={{ __html: svg(d, size) }} />;
 
 const CSS = `
-#${ID}-back{position:fixed;inset:0;z-index:9001;background:rgba(0,0,0,.62);display:flex;align-items:center;justify-content:center;font-family:"Motiva Sans",Arial,sans-serif;animation:${ID}-fade .14s ease-out}
+#${ID}-back{position:fixed;inset:0;z-index:9001;-webkit-app-region:no-drag;background:rgba(0,0,0,.62);display:flex;align-items:center;justify-content:center;font-family:"Motiva Sans",Arial,sans-serif;animation:${ID}-fade .14s ease-out}
 @keyframes ${ID}-fade{from{opacity:0}to{opacity:1}}
 #${ID}-win{--b:var(--sph-line,rgba(255,255,255,.09));--r:var(--sph-radius,8px);--rs:var(--sph-radius-sm,6px);width:min(1280px,calc(100vw - 40px));height:min(840px,calc(100vh - 40px));display:grid;grid-template-columns:264px minmax(0,1fr) 264px;
  background:var(--sph-page,#23262e);color:var(--sph-text,#dcdedf);border:1px solid var(--b);border-radius:max(var(--r),6px);box-shadow:0 24px 70px rgba(0,0,0,.65);overflow:hidden;font-size:13px;line-height:1.45}
