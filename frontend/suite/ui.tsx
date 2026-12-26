@@ -3,6 +3,7 @@
 // The pages used Steam's own rows, switches and buttons before. Those keep Steam's blue whatever colours are
 // chosen, and each page laid them out in its own way. These take the same props, so a page only changes its import.
 import { Dropdown as SteamDropdown } from 'millennium';
+import { tr } from './i18n';
 import { Children, CSSProperties, isValidElement, ReactNode, useEffect, useRef, useState } from 'react';
 
 /** One switch for the whole window (header, cards, rows). */
@@ -194,6 +195,20 @@ export const ColorRow = ({ label, value, quick, onChange, onReset }: { label: Re
 export const Section = ({ title }: { title: string }) => <h3 className="vk-sec">{title}</h3>;
 
 const FOCUS = 'outline:2px solid var(--sph-accent,#1a9fff);outline-offset:2px';
+/** "21 features on" with the number in bold; translated as one text, because the word follows the number in Arabic. */
+export function Counted({ n, text }: { n: number; text: string }) {
+	const t = tr(`${n} ${text}`);
+	const num = String(n);
+	return t.startsWith(num) ? (
+		<span data-no-i18n="">
+			<b>{num}</b>
+			{t.slice(num.length)}
+		</span>
+	) : (
+		<b data-no-i18n="">{t}</b>
+	);
+}
+
 export const UI_CSS = `
 .vk-sw{all:unset;box-sizing:border-box;position:relative;display:inline-block;width:42px;height:24px;border-radius:12px;flex:none;cursor:pointer;background:var(--sph-fill,rgba(255,255,255,.1));box-shadow:inset 0 0 0 1px var(--sph-faint,#6b7580);transition:background .15s,box-shadow .15s}
 .vk-sw::after{content:"";position:absolute;top:4px;inset-inline-start:4px;width:16px;height:16px;border-radius:50%;background:var(--sph-muted,#8f98a0);transition:transform .15s,background .15s}

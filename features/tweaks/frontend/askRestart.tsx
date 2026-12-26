@@ -1,16 +1,18 @@
 // "Restart Steam" in the Steam menu asks first. The question has its own window, so it is also seen over a store page.
 import { ConfirmModal, showModal } from 'millennium';
-import { tr } from '../../../frontend/suite/i18n';
+import { rtlText, tr } from '../../../frontend/suite/i18n';
 import { notice } from '../../../frontend/suite/notice';
 import { mainWindowDoc } from '../../../frontend/suite/pulse';
 import { restartSteam, runningGame } from '../../../frontend/suite/restart';
 
 let open: { close?: () => void } | undefined;
 
+// Steam's question window is always left to right
+const line = (t: string) => (rtlText() ? <div dir="rtl">{t}</div> : t);
 const Ask = ({ game, end }: { game?: string; end: (go: boolean) => void }) => (
 	<ConfirmModal
-		strTitle={tr('Restart Steam?')}
-		strDescription={game ? tr(`${game} is running and will be closed. Save your game first.`) : tr('Steam closes and opens again by itself.')}
+		strTitle={line(tr('Restart Steam?'))}
+		strDescription={line(game ? tr(`${game} is running and will be closed. Save your game first.`) : tr('Steam closes and opens again by itself.'))}
 		strOKButtonText={tr('Restart Steam')}
 		strCancelButtonText={tr('Cancel')}
 		onOK={() => end(true)}

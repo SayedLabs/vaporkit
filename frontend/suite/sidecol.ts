@@ -14,6 +14,33 @@ function playBarBottom(doc: Document): number {
 
 /** The Vaporkit cards that sit in this column. */
 export const SIDE_CARDS = '#pti-card.pc-side,#sqn-panel.qn-side,#sph-lib-card.lc-side,#sach-card,#sfc-card';
+/** The order of those cards, whichever is ready first. */
+const ORDER = ['sph-lib-card', 'sqn-panel', 'pti-card', 'sfc-card', 'sach-card'];
+
+/** The element a card goes in front of (null = at the end of the column): cards at the top come before Steam's own
+ *  panels and cards at the bottom after them, both in the order above. */
+export function sideBefore(column: Element, id: string, bottom: boolean): Element | null {
+	const kids = Array.from(column.children).filter((k) => k.id !== id);
+	const mine = (k: Element) => k.matches(SIDE_CARDS);
+	// our cards at that end of the column
+	let from = 0;
+	let to = 0;
+	if (bottom) {
+		from = to = kids.length;
+		while (from > 0 && mine(kids[from - 1])) from--;
+	} else while (to < kids.length && mine(kids[to])) to++;
+	const rank = ORDER.indexOf(id);
+	return kids.slice(from, to).find((k) => ORDER.indexOf(k.id) > rank) ?? kids[to] ?? null;
+}
+
+/** Puts a card back where it belongs, when Steam added panels later. */
+export function keepSidePlace(card: Element, bottom: boolean) {
+	const column = card.parentElement;
+	if (!column) return;
+	const before = sideBefore(column, card.id, bottom);
+	if (card.nextElementSibling !== before) column.insertBefore(card, before);
+}
+
 /** class of the column found on an earlier visit (same Steam build, same class; works in every language) */
 let columnClass = '';
 

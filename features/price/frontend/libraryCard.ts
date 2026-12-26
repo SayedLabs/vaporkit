@@ -2,7 +2,7 @@
 // Three kinds of spots: inside Steam's own info bar, in the right column, or on the header image.
 // Read-only on Steam's UI: it only adds one element and never hooks Steam's windows.
 import { heroContainer } from '../../../frontend/suite/hero';
-import { keyClicks, sideCardCss, sideColumn } from '../../../frontend/suite/sidecol';
+import { keyClicks, sideBefore, sideCardCss, sideColumn } from '../../../frontend/suite/sidecol';
 import { playSectionClasses } from 'millennium';
 import { pagePlayBar } from '../../../frontend/suite/gamestat';
 import { asObject, loadRatings, loadSettings, RatingsData } from '../shared/ratings/sources';
@@ -181,8 +181,7 @@ function sideSpot(doc: Document, bottom: boolean): Spot | undefined {
 	if (!playBar(doc)) return undefined;
 	const spot = sideColumn(doc, ID, true);
 	if (!spot) return undefined;
-	const first = (Array.from(spot.column.children) as HTMLElement[]).find((k) => k.id !== ID) ?? null;
-	return { parent: spot.column, before: bottom ? null : first, kind: 'side', how: `side, inset ${spot.inset}`, inset: spot.inset };
+	return { parent: spot.column, before: sideBefore(spot.column, ID, bottom), kind: 'side', how: `side, inset ${spot.inset}`, inset: spot.inset };
 }
 
 /** Where the card goes when its own place can't be used: the right column covers nothing, the header picture is the last resort. */

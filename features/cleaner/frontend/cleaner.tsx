@@ -1,4 +1,4 @@
-import { DialogButton, Dropdown, SLIP } from '../../../frontend/suite/ui';
+import { Counted, DialogButton, Dropdown, SLIP } from '../../../frontend/suite/ui';
 import { Dispatch, SetStateAction, useEffect, useMemo, useRef, useState } from 'react';
 import { DAYS, Settings, SIZES, SORTS } from '../shared/settings';
 import {
@@ -302,7 +302,7 @@ export const Cleaner = ({ s, update, lib, error, busy, reload, view, setView }: 
 							</>
 						) : (
 							<>
-								<b>{list.length}</b> {list.length === 1 ? 'game' : 'games'} · <b>{fmtBytes(can)}</b>
+								<Counted n={list.length} text={list.length === 1 ? 'game' : 'games'} /> · <b>{fmtBytes(can)}</b>
 							</>
 						)}
 					</span>

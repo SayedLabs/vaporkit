@@ -1,7 +1,7 @@
 // The "Game facts" card on a game's page in the Steam Library (right column). Adds one element, hooks nothing.
 import { currentAppId, SHORTCUT_MIN } from '../../../frontend/suite/gamestat';
 import { mainWindowDoc, onPulse, pulseNow } from '../../../frontend/suite/pulse';
-import { sideCardCss, sideColumn, SIDE_CARDS } from '../../../frontend/suite/sidecol';
+import { keepSidePlace, sideBefore, sideCardCss, sideColumn } from '../../../frontend/suite/sidecol';
 import { currentPrice, onPrice } from '../../price/frontend/store';
 import { applyTheme, DEFAULT_THEME } from '../../price/shared/theme';
 import { Facts, loadFacts, Part, PARTS } from '../shared/data';
@@ -87,8 +87,7 @@ function tick() {
 			old.innerHTML = html;
 		}
 		// panels Steam adds later would end up below a bottom card: move back under them
-		const next = s.place === 'sideBottom' ? old.nextElementSibling : null;
-		if (next && !next.matches(SIDE_CARDS)) old.parentElement?.appendChild(old);
+		if (s.place === 'sideBottom') keepSidePlace(old, true);
 		return;
 	}
 	old?.remove();
@@ -122,8 +121,7 @@ function tick() {
 		e.preventDefault();
 		openUrl(a.dataset.url ?? '');
 	});
-	const first = s.place === 'sideTop' ? spot.column.firstElementChild : null;
-	spot.column.insertBefore(card, first);
+	spot.column.insertBefore(card, sideBefore(spot.column, ID, s.place !== 'sideTop'));
 }
 
 let stops: (() => void)[] = [];

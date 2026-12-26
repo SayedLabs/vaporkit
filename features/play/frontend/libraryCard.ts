@@ -13,7 +13,7 @@ import { costOf, costPerHour, loadPriceData, onPrices } from './prices';
 import { handFor, handItems, onHand } from './manual';
 import { openInsights } from './dashboard';
 import { onPulse } from '../../../frontend/suite/pulse';
-import { keyClicks, sideCardCss, sideColumn } from '../../../frontend/suite/sidecol';
+import { keyClicks, sideBefore, sideCardCss, sideColumn } from '../../../frontend/suite/sidecol';
 
 const W = window as any;
 const ID = 'pti-card';
@@ -96,11 +96,7 @@ function sideSpot(doc: Document, bottom: boolean): Spot | undefined {
 	const spot = sideColumn(doc, ID, true);
 	if (!spot) return undefined;
 	const { column, inset } = spot;
-	const first = (Array.from(column.children) as HTMLElement[]).find((k) => k.id !== ID && k.id !== 'sph-lib-card') ?? null;
-	// the ratings card is on top: sit right under it
-	const top = doc.getElementById('sph-lib-card');
-	const before = bottom ? null : top?.parentElement === column && top.classList.contains('lc-side') ? top.nextSibling : first;
-	return { parent: column, before, kind: 'side', inset };
+	return { parent: column, before: sideBefore(column, ID, bottom), kind: 'side', inset };
 }
 
 /** Is the card fully inside the play bar and not covering Steam's own buttons? */

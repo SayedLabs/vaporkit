@@ -8,7 +8,7 @@ import { achPoints, fmtNum, POINTS_HELP, sumPoints } from '../shared/points';
 import { applyTheme } from '../shared/theme';
 import { diag } from '../shared/diag';
 import { onPulse } from '../../../frontend/suite/pulse';
-import { keyClicks, sideCardCss, sideColumn, SIDE_CARDS } from '../../../frontend/suite/sidecol';
+import { keepSidePlace, keyClicks, sideBefore, sideCardCss, sideColumn } from '../../../frontend/suite/sidecol';
 import { openAllGames } from './allGames';
 
 const W = window as any;
@@ -326,9 +326,7 @@ async function tick() {
 	const existing = doc.getElementById(ID);
 	if (existing && Number(existing.dataset.app) === appid && existing.dataset.place === settings.placement) {
 		// panels Steam adds later (DLC, trading cards...) would end up below a bottom card: move back under them
-		// (another Vaporkit card below us is fine, so two bottom cards never swap places forever)
-		const next = settings.placement === 'sideBottom' ? existing.nextElementSibling : null;
-		if (next && !next.matches(SIDE_CARDS)) existing.parentElement?.appendChild(existing);
+		if (settings.placement === 'sideBottom') keepSidePlace(existing, true);
 		return;
 	}
 	// Looking for the column measures the page, so only try for a few seconds after opening a game.
@@ -388,8 +386,7 @@ async function tick() {
 		ensureCss(doc, `${ID}-css`, CARD_CSS);
 		applyTheme(doc, effectiveLook(settings.theme), card, 'achcard');
 		if (!spot.column.isConnected) return false;
-		const before = s.placement === 'sideTop' ? (Array.from(spot.column.children).find((k) => k.id !== ID) ?? null) : null;
-		spot.column.insertBefore(card, before);
+		spot.column.insertBefore(card, sideBefore(spot.column, ID, s.placement !== 'sideTop'));
 		return true;
 	};
 	if (known && !isQuiet && retry.app !== appid) {

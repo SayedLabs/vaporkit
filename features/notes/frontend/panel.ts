@@ -4,7 +4,7 @@
 import { heroContainer } from '../../../frontend/suite/hero';
 import { applyTheme, Theme } from '../shared/theme';
 import { onPulse } from '../../../frontend/suite/pulse';
-import { sideColumn } from '../../../frontend/suite/sidecol';
+import { keepSidePlace, sideBefore, sideColumn } from '../../../frontend/suite/sidecol';
 import { Settings, TAB_DEFAULTS, TabId } from '../shared/settings';
 import { domBuilder, MD_CSS, parse, render, safeUrl, toggleCheck, toolEdit, toolFits } from './markdown';
 import { flush, getNote, getSaveState, getSettings, isLoaded, loadNotes, wasRestored, startedFresh, settingsLoadedOk, effectiveTheme, loadSph, sphChecked, loadSettings, MAX_TEXT, onNotesChange, onSettingsChange, saveSettings, setLastTab, setText } from './store';
@@ -530,13 +530,6 @@ function restoreFocus() {
 	} catch {}
 }
 
-/** Where "top of the column" is: right under the price plugin's card when that card is at the top, else the very top. */
-function topSpot(column: HTMLElement): Node | null {
-	const kids = Array.from(column.children).filter((k) => k !== el);
-	const first = kids[0] ?? null;
-	return first && first.id === 'sph-lib-card' ? first.nextSibling === el ? el.nextSibling : first.nextSibling : first;
-}
-
 function mountSide(doc: Document, s: Settings, appid: number, side: { column: HTMLElement; inset: number }) {
 	if (!el || el.id !== ID) {
 		cleanup();
@@ -548,11 +541,7 @@ function mountSide(doc: Document, s: Settings, appid: number, side: { column: HT
 		if (s.collapsed) el.classList.add('qn-folded');
 	}
 	el.style.margin = side.inset ? `0 ${side.inset}px 18px` : '';
-	if (s.placement === 'sideBottom') side.column.appendChild(el);
-	else {
-		// top of the column, just under the price plugin's ratings card if it is there (same order every time)
-		side.column.insertBefore(el, topSpot(side.column));
-	}
+	side.column.insertBefore(el, sideBefore(side.column, ID, s.placement === 'sideBottom'));
 	placedAs = s.placement;
 	tries = 0;
 	restoreFocus();
@@ -627,21 +616,11 @@ export function tick() {
 		themeFor = th;
 	}
 	if (el?.isConnected) {
-		// keep the order next to the ratings card (only when you're not typing, moving would drop focus)
-		if (el.id === ID && s.placement === 'sideTop' && !focusState.on && el.parentElement) {
-			// first in the column, or second right after the price plugin's card
-			const kids = Array.from(el.parentElement.children);
-			const i = kids.indexOf(el);
-			const ok = i === 0 ? kids[1]?.id !== 'sph-lib-card' : i === 1 && kids[0].id === 'sph-lib-card';
-			if (!ok) el.parentElement.insertBefore(el, topSpot(el.parentElement));
-		}
+		// panels Steam adds later (DLC, trading cards...) can push it out of its place
+		// (only when you're not typing: moving would drop focus)
+		if (el.id === ID && !focusState.on) keepSidePlace(el, s.placement === 'sideBottom');
 		// the price plugin's header card may arrive after the Notes button: keep them apart
 		if (el.id === PILL && ticks % 2 === 0) pillClear(doc);
-		// sections Steam adds later (DLC, trading cards...) would end up below a bottom panel
-		if (el.id === ID && s.placement === 'sideBottom' && !focusState.on) {
-			const next = el.nextElementSibling;
-			if (next && next.id !== 'sph-lib-card') el.parentElement!.appendChild(el);
-		}
 		if (placedAs === s.placement) return;
 		// showing the header button as a fallback: look for the column again now and then
 		// (every 5 s for the first minute on this game, then not again until you open another game)

@@ -12,7 +12,7 @@ import { onPulse, onWebPage } from './pulse';
 import { LANGS, tr } from './i18n';
 import { liftMenus } from './menulayer';
 import { ARM_MS, restartSteam, runningGame } from './restart';
-import { DialogButton, Field, Section, Toggle, UI_CSS, SLIP } from './ui';
+import { Counted, DialogButton, Field, Section, Toggle, UI_CSS, SLIP } from './ui';
 import { checkUpdate, installUpdate, onUpdate, openReleasePage, UpdateError, updateState } from './update';
 import { VERSION } from './version';
 
@@ -386,7 +386,7 @@ function Home({ go }: { go: (p: PageId) => void }) {
 			<Notices />
 			<div className={`${ID}-sum`}>
 				<span>
-					<b>{on}</b> {on === 1 ? 'feature on' : 'features on'}
+					<Counted n={on} text={on === 1 ? 'feature on' : 'features on'} />
 				</span>
 				<span>
 					<b>{FEATS.length - on - wait}</b> off (they load nothing)

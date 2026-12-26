@@ -203,8 +203,10 @@ function doAttr(el: Element, a: string) {
 	if (!now || el.closest('[data-no-i18n]')) return;
 	const rec = attrs.get(el);
 	if (rec?.[a]?.out === now) return;
-	const out = tr(now);
+	let out = tr(now);
 	if (out === now) return;
+	// (text boxes are left to right, for what is typed in them)
+	if (rtl && a === 'placeholder' && el.tagName === 'INPUT' && ARABIC.test(out)) out = `\u2067${out}\u2069`;
 	attrs.set(el, { ...rec, [a]: { en: now, out } });
 	el.setAttribute(a, out);
 }
@@ -367,6 +369,8 @@ function restore() {
 }
 
 export const currentLang = () => lang;
+/** Vaporkit's text runs from right to left */
+export const rtlText = () => rtl;
 
 /** Switch language. names: tells whether a text is the name of a game (those stay as they are). */
 export async function setLanguage(next: Lang, names?: (s: string) => boolean) {
