@@ -1,6 +1,7 @@
 // The Artwork button on a game's page in the Library (and double-click on the header picture).
 // Adds one small button and one style tag; never hooks Steam's windows. A cheap check every 1.5 s
 // notices when you open another game; nothing else runs in the background.
+import { heroContainer } from '../../../frontend/suite/hero';
 import { getSettings, onChange } from './core';
 import { onPulse } from '../../../frontend/suite/pulse';
 import { currentPrice } from '../../price/frontend/store';
@@ -32,18 +33,6 @@ function currentAppId(): number | undefined {
 	const path: string | undefined = W.MainWindowBrowserManager?.m_lastLocation?.pathname;
 	const m = path?.match(/\/library\/app\/(\d+)/);
 	return m ? Number(m[1]) : undefined;
-}
-
-/** The big header picture of the Library game page (null unless it is really there). */
-function heroContainer(doc: Document, appid: number): HTMLElement | null {
-	const ok = (e: HTMLElement | null) => !!e && e !== doc.body && e !== doc.documentElement && e.getBoundingClientRect().height >= 100 && e.getBoundingClientRect().width >= 300;
-	const known = doc.querySelector('.NZMJ6g2iVnFsOOp-lDmIP') as HTMLElement | null; // class Steam uses today
-	if (ok(known)) return known;
-	const imgs = Array.from(doc.querySelectorAll(`img[src*="/${appid}/"],img[src*="/${appid}_"],img[src*="/${appid}."],img[src*="/${appid}p."]`)) as HTMLImageElement[];
-	const hero = imgs.find((i) => /library_hero|_hero\./.test(i.src)) ?? imgs.find((i) => i.getBoundingClientRect().width > 600);
-	let el: HTMLElement | null = hero?.parentElement ?? null;
-	for (let i = 0; el && i < 6 && el.getBoundingClientRect().height < 100; i++) el = el.parentElement;
-	return ok(el) ? el : null;
 }
 
 let timer: any;

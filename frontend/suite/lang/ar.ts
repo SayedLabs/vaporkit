@@ -1789,7 +1789,7 @@ const ar: Record<string, string> = {
 	"Show \"12h 30m\" instead of rounding to whole hours.": "أظهر «12h 30m» بدل التقريب إلى ساعات كاملة.",
 	"Open the source when clicked": "افتح المصدر عند الضغط",
 	"Where to show it in the Library": "مكان ظهورها في المكتبة",
-	"If the chosen spot can't be found on a page, it falls back to the header image.": "إن لم يُوجد المكان المختار في الصفحة تنتقل إلى الصورة العلوية.",
+	"If the chosen spot can't be found or has no room, the card moves to the right column or the header image.": "إذا لم يوجد المكان المختار في الصفحة أو لم يتسع، تنتقل البطاقة إلى العمود الأيمن أو صورة الغلاف.",
 	"What to show in the Library, and in what order": "ماذا يُعرض في المكتبة، وبأي ترتيب",
 	"Keep ratings for": "احتفظ بالتقييمات لمدة",
 	"How long results are cached before they are loaded again.": "كم تُحفظ النتائج قبل تحميلها مجدداً.",

@@ -1,12 +1,14 @@
 // Ratings + HowLongToBeat (+ your own score) on a game's page in the Steam Library.
 // Three kinds of spots: inside Steam's own info bar, in the right column, or on the header image.
 // Read-only on Steam's UI: it only adds one element and never hooks Steam's windows.
+import { heroContainer } from '../../../frontend/suite/hero';
 import { keyClicks, sideCardCss, sideColumn } from '../../../frontend/suite/sidecol';
 import { playSectionClasses } from 'millennium';
+import { pagePlayBar } from '../../../frontend/suite/gamestat';
 import { asObject, loadRatings, loadSettings, RatingsData } from '../shared/ratings/sources';
 import { LibPlacement, LibSettings } from '../shared/ratings/settings';
 import { diag } from '../shared/diag';
-import { onPulse } from '../../../frontend/suite/pulse';
+import { onPulse, pulseNow } from '../../../frontend/suite/pulse';
 import { be } from '../shared/net';
 import { loadSettings as loadMainSettings } from '../shared/sources';
 import { applyTheme, DEFAULT_THEME, Theme } from '../shared/theme';
@@ -86,21 +88,13 @@ function currentAppId(): number | undefined {
 
 const visible = (e: Element | null | undefined): e is HTMLElement => !!e && (e as HTMLElement).getBoundingClientRect().width > 0;
 
-/** The big header (hero) image area of the library game page. */
-function heroContainer(doc: Document, appid: number): HTMLElement | null {
-	const known = doc.querySelector('.NZMJ6g2iVnFsOOp-lDmIP') as HTMLElement | null; // class used by Steam today
-	if (known) return known;
-	const imgs = Array.from(doc.querySelectorAll(`img[src*="/${appid}/"]`)) as HTMLImageElement[];
-	const hero = imgs.find((i) => /library_hero/.test(i.src)) ?? imgs.find((i) => i.getBoundingClientRect().width > 600);
-	let el: HTMLElement | null = hero?.parentElement ?? null;
-	while (el && el.parentElement && el.getBoundingClientRect().height < 100) el = el.parentElement;
-	return el;
-}
-
 /** Steam's play bar (Install/Play button, Last played, Play time...). */
 function playBar(doc: Document): HTMLElement | null {
 	const cls = (playSectionClasses as any)?.PlayBar;
 	if (!cls) return null;
+	// (not the compact copy Steam shows when you scroll down: before that it lies hidden behind the page)
+	const page = pagePlayBar(doc);
+	if (page) return page;
 	let best: HTMLElement | null = null;
 	let area = 0;
 	doc.querySelectorAll(`.${cls}`).forEach((e) => {
@@ -139,6 +133,31 @@ function barSpots(doc: Document): Spot[] {
 	return out;
 }
 
+/** The bar is too short for the card: it is cut off, on a second line, or it pushes Steam's own buttons out. */
+function noRoom(doc: Document, card: HTMLElement): string | undefined {
+	const row = card.parentElement;
+	if (!row) return undefined;
+	const mate = (Array.from(row.children) as HTMLElement[]).find((k) => k !== card && visible(k))?.getBoundingClientRect();
+	if (mate && card.getBoundingClientRect().top >= mate.bottom) return 'on a second line';
+	const bar = playBar(doc);
+	const over = () => {
+		let n = 0;
+		for (let e: HTMLElement | null = row; e; e = e === bar ? null : e.parentElement) n += Math.max(0, e.scrollWidth - e.clientWidth);
+		// next to Steam's stats instead of in them: those must not get squeezed either
+		for (const e of Array.from(row.children)) if (e !== card) n += Math.max(0, e.scrollWidth - e.clientWidth);
+		return n;
+	};
+	// (compared with the bar without the card: Steam's own parts can stick out a little too)
+	const withCard = over();
+	if (withCard <= 2) return undefined;
+	const old = card.style.getPropertyValue('display');
+	card.style.setProperty('display', 'none', 'important');
+	const without = over();
+	if (old) card.style.setProperty('display', old);
+	else card.style.removeProperty('display');
+	return withCard > without + 2 ? `too long by ${withCard - without}` : undefined;
+}
+
 /** Is the card really on screen (not zero-size, clipped away or covered)? */
 function shownInBar(doc: Document, card: HTMLElement): string | undefined {
 	const r = card.getBoundingClientRect();
@@ -147,9 +166,12 @@ function shownInBar(doc: Document, card: HTMLElement): string | undefined {
 	if (bar && (r.left < bar.left - 2 || r.right > bar.right + 2 || r.top < bar.top - 2 || r.bottom > bar.bottom + 2))
 		return `outside bar: card ${Math.round(r.left)},${Math.round(r.top)} ${Math.round(r.width)}x${Math.round(r.height)} bar ${Math.round(bar.left)},${Math.round(bar.top)} ${Math.round(bar.width)}x${Math.round(bar.height)}`;
 	const first = card.firstElementChild?.getBoundingClientRect() ?? r;
-	const hit = doc.elementFromPoint(first.left + first.width / 2, first.top + first.height / 2);
-	if (hit && !card.contains(hit)) return `covered by ${hit.tagName}.${String((hit as HTMLElement).className).slice(0, 40)}`;
-	return undefined;
+	const end = card.lastElementChild?.getBoundingClientRect() ?? r;
+	for (const e of [first, end]) {
+		const hit = doc.elementFromPoint(e.left + e.width / 2, e.top + e.height / 2);
+		if (hit && !card.contains(hit)) return `covered by ${hit.tagName}.${String((hit as HTMLElement).className).slice(0, 40)}`;
+	}
+	return noRoom(doc, card);
 }
 
 /** The right-hand column of the library page (Friends who play, Achievements, ...). */
@@ -159,6 +181,14 @@ function sideSpot(doc: Document, bottom: boolean): Spot | undefined {
 	if (!spot) return undefined;
 	const first = (Array.from(spot.column.children) as HTMLElement[]).find((k) => k.id !== ID) ?? null;
 	return { parent: spot.column, before: bottom ? null : first, kind: 'side', how: `side, inset ${spot.inset}`, inset: spot.inset };
+}
+
+/** Where the card goes when its own place can't be used: the right column covers nothing, the header picture is the last resort. */
+function elsewhere(doc: Document, appid: number, placement: LibPlacement): Spot | undefined {
+	const side = placement === 'playbar' ? sideSpot(doc, false) : undefined;
+	if (side) return { ...side, how: 'fallback' };
+	const hero = heroContainer(doc, appid);
+	return hero ? { parent: hero, before: null, kind: 'hero', how: 'fallback' } : undefined;
 }
 
 function findSpots(doc: Document, appid: number, placement: LibPlacement): Spot[] {
@@ -247,6 +277,11 @@ let busy = false;
 let busyBy = 0;
 let lastMiss = '';
 let missSince = 0;
+/** the play bar had no room for this `appid:placement` since then (the page is still moving when it opens) */
+let barKey = '';
+let barSince = 0;
+/** `appid:placement:width:settings` where the finished card turned out too long for the bar */
+let barFull = '';
 /** no usable spot was found for this `appid:placement`: don't search the page again before `giveUpUntil` */
 let giveUpKey = '';
 let giveUpUntil = 0;
@@ -255,6 +290,7 @@ let closePick: (() => void) | undefined;
 
 function resetMiss() {
 	lastMiss = '';
+	barKey = '';
 	giveUpKey = '';
 	giveUpUntil = 0;
 }
@@ -263,6 +299,16 @@ function cleanup(doc: Document) {
 	closePick?.();
 	doc.getElementById(ID)?.remove();
 	doc.getElementById(`${ID}-pick`)?.remove();
+}
+
+/** Too long for the bar with everything in it: take it out, the next pulse puts it in the right column. */
+function leaveBarIfFull(doc: Document, card: HTMLElement, key: string) {
+	const why = noRoom(doc, card);
+	if (!why) return;
+	diag('library', `app ${card.dataset.app}: no room in the play bar (${why})`);
+	barFull = `${key}:${card.dataset.vw}:${card.dataset.cfg}`;
+	cleanup(doc);
+	pulseNow();
 }
 
 async function update(s: LibSettings, cacheHours = 24) {
@@ -285,12 +331,22 @@ async function update(s: LibSettings, cacheHours = 24) {
 	} else if (existing && existing.dataset.cfg !== cfg) {
 		cleanup(doc);
 		existing = null;
+	} else if (existing && s.placement === 'playbar' && existing.dataset.vw !== String(doc.documentElement.clientWidth)) {
+		// the window got wider or narrower: what fits in the play bar is different now
+		resetMiss();
+		cleanup(doc);
+		existing = null;
 	}
-	if (existing && existing.isConnected && Number(existing.dataset.app) === appid && existing.dataset.place === s.placement) return;
+	if (existing && existing.isConnected && Number(existing.dataset.app) === appid && existing.dataset.place === s.placement) {
+		// other stats join the bar a moment later (players, size on disk): is there still room?
+		if (s.placement === 'playbar' && Date.now() - Number(existing.dataset.born) < 15000) leaveBarIfFull(doc, existing, key);
+		return;
+	}
 	if (existing && existing.isConnected && Number(existing.dataset.app) === appid && existing.dataset.fallback === s.placement) return;
 	if (busy) return;
 	if (giveUpKey === key && Date.now() < giveUpUntil) return;
-	const spots = findSpots(doc, appid, s.placement);
+	const full = barFull === `${key}:${doc.documentElement.clientWidth}:${cfg}`;
+	const spots = full ? [elsewhere(doc, appid, s.placement)].filter((x): x is Spot => !!x) : findSpots(doc, appid, s.placement);
 	if (!spots.length) {
 		if (lastMiss !== key) {
 			lastMiss = key;
@@ -298,21 +354,26 @@ async function update(s: LibSettings, cacheHours = 24) {
 		}
 		// give the page a few seconds to render, then fall back to the header image
 		if (Date.now() - missSince < 5000) return;
-		const hero = heroContainer(doc, appid);
-		if (!hero) {
+		const other = elsewhere(doc, appid, s.placement);
+		if (!other) {
 			// nowhere to put it: look again later instead of searching the whole page on every pulse
 			giveUpKey = key;
 			giveUpUntil = Date.now() + 15000;
 			return;
 		}
 		if (existing && Number(existing.dataset.app) === appid && existing.dataset.fallback === s.placement && existing.isConnected) return;
-		diag('library', `app ${appid}: no spot for ${s.placement}, using header image`);
-		spots.push({ parent: hero, before: null, kind: 'hero', how: 'fallback' });
+		diag('library', `app ${appid}: no spot for ${s.placement}, using ${other.kind}`);
+		spots.push(other);
 	} else {
 		lastMiss = ''; // the spot is there: a later miss gets its full grace period again
-		if (s.placement === 'playbar') {
-			const hero = heroContainer(doc, appid);
-			if (hero) spots.push({ parent: hero, before: null, kind: 'hero', how: 'fallback' });
+		if (s.placement === 'playbar' && !full) {
+			if (barKey !== key) {
+				barKey = key;
+				barSince = Date.now();
+			}
+			// the page still moves while it opens: only the bar is tried in the first seconds
+			const other = Date.now() - barSince > 4000 ? elsewhere(doc, appid, s.placement) : undefined;
+			if (other) spots.push(other);
 		}
 	}
 	busy = true;
@@ -330,6 +391,8 @@ async function update(s: LibSettings, cacheHours = 24) {
 		card.id = ID;
 		card.dataset.app = String(appid);
 		card.dataset.cfg = cfg;
+		card.dataset.born = String(Date.now());
+		card.dataset.vw = String(doc.documentElement.clientWidth);
 		applyTheme(doc, theme, card, 'library');
 		const mine0 = await loadMine(appid);
 		let spot = spots[0];
@@ -349,6 +412,10 @@ async function update(s: LibSettings, cacheHours = 24) {
 				card.style.right = pos.endsWith('Right') ? '16px' : 'auto';
 				card.style.left = pos.endsWith('Left') ? '16px' : 'auto';
 				if (getComputedStyle(sp.parent).position === 'static') sp.parent.style.position = 'relative';
+				// Steam writes the names of the game's collections at the top right of the picture
+				const names = pos === 'topRight' ? doc.querySelector('.YK98R-ezaSU-')?.getBoundingClientRect() : undefined;
+				const box = sp.parent.getBoundingClientRect();
+				if (names?.height && names.top >= box.top && names.bottom < box.top + box.height / 2) card.style.top = `${Math.round(names.bottom - box.top + 10)}px`;
 			}
 			if (sp.kind === 'side' && sp.inset) card.style.margin = `0 ${sp.inset}px 18px`;
 			card.innerHTML = render(undefined, mine0, s, sp.kind);
@@ -365,6 +432,8 @@ async function update(s: LibSettings, cacheHours = 24) {
 		if (!card.isConnected) {
 			// Steam drew the page again while the saved score was read: the new spot is there on the next pulse
 			if (gone || spots.some((sp) => !sp.parent.isConnected)) return;
+			// the bar gets a few more seconds
+			if (!full && barKey === key && Date.now() - barSince <= 4000) return void setTimeout(pulseNow, 1000);
 			// every spot failed: don't repeat the whole insert on each pulse
 			giveUpKey = key;
 			giveUpUntil = Date.now() + 15000;
@@ -382,6 +451,7 @@ async function update(s: LibSettings, cacheHours = 24) {
 			card.innerHTML = html;
 			// nothing to show (no scores found and "Your score" off): no empty frame on the page
 			card.classList.toggle('lc-none', !html);
+			if (kind === 'bar' && html) leaveBarIfFull(doc, card, key);
 		};
 		keyClicks(card);
 		card.addEventListener('click', (e) => {

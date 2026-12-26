@@ -3,6 +3,7 @@
 // Cheap: one check per second that only compares the page address, and a redraw when data changes.
 import { effectiveLook, onSuiteLook } from '../../../frontend/suite/look';
 import { playSectionClasses } from 'millennium';
+import { pagePlayBar } from '../../../frontend/suite/gamestat';
 import { CARD_ITEMS, getSettings, onSettings, Settings, shownItems } from '../shared/settings';
 import { avgSession, gameIn } from '../shared/stats';
 import { addDays, dur, esc, firstDay, longDate, money, startOfDay } from '../shared/util';
@@ -61,6 +62,9 @@ const visible = (e: Element | null | undefined): e is HTMLElement => !!e && (e a
 function playBar(doc: Document): HTMLElement | null {
 	const cls = (playSectionClasses as any)?.PlayBar;
 	if (!cls) return null;
+	// (not the compact copy Steam shows when you scroll down: before that it lies hidden behind the page)
+	const page = pagePlayBar(doc);
+	if (page) return page;
 	let best: HTMLElement | null = null;
 	let area = 0;
 	doc.querySelectorAll(`.${cls}`).forEach((e) => {

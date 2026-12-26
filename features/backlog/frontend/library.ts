@@ -4,6 +4,7 @@
 //  - optional Steam collections, one per status,
 //  - optional "mark as Playing when the game starts".
 // Read-only on Steam's own UI: it adds its own elements and one stylesheet, and never hooks Steam windows.
+import { heroContainer } from '../../../frontend/suite/hero';
 import { activeLook, getBacklog, isLoadFailed, getSaveError, getSettings, getVersion, load, setSharedLookFromTheme, setStatus, Status, STATUSES, statusLabel, subscribe, svg, fmtDate, updateSettings } from '../shared/backlog';
 import { lookCss, statusColors } from '../shared/theme';
 import { diag } from '../shared/diag';
@@ -95,17 +96,6 @@ function underPlaySpot(doc: Document): Element | null {
 		return box;
 	}
 	return null;
-}
-
-/** The big header (hero) image area of the library game page. */
-function heroContainer(doc: Document, appid: number): HTMLElement | null {
-	const known = doc.querySelector('.NZMJ6g2iVnFsOOp-lDmIP') as HTMLElement | null; // class Steam uses today
-	if (known && known.getBoundingClientRect().width > 0) return known;
-	const imgs = Array.from(doc.querySelectorAll(`img[src*="/${appid}/"],img[src*="/${appid}_"]`)) as HTMLImageElement[];
-	const hero = imgs.find((i) => /library_hero|_hero/.test(i.src)) ?? imgs.find((i) => i.getBoundingClientRect().width > 600);
-	let el: HTMLElement | null = hero?.parentElement ?? null;
-	while (el && el.parentElement && el.getBoundingClientRect().height < 100) el = el.parentElement;
-	return el;
 }
 
 // ---------------------------------------------------------------- styles

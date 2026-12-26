@@ -1,6 +1,7 @@
 // Shows "Gifted by X · date" under the play bar on a game's library page.
 // Read-only: it never registers hooks on Steam's windows.
 import { playSectionClasses } from 'millennium';
+import { pagePlayBar } from '../../../frontend/suite/gamestat';
 import { diag, timed } from './diag';
 import { onPulse } from '../../../frontend/suite/pulse';
 import { asObject, buildGameIndex, giftDate, GiftRow, mergeGifts } from '../shared/gifts';
@@ -88,6 +89,9 @@ const PLAY_WORDS = /^(play|install|update|stream|launch|resume|cancel|pause|unin
 function findPlayBar(doc: Document): { el: Element | null; how: string } {
 	const cls = (playSectionClasses as any)?.PlayBar;
 	if (cls) {
+		// (not the compact copy Steam shows when you scroll down: before that it lies hidden behind the page)
+		const page = pagePlayBar(doc);
+		if (page) return { el: page, how: 'class, in the page' };
 		const all = Array.from(doc.querySelectorAll(`.${cls}`));
 		let best: Element | null = null;
 		let bestArea = 0;

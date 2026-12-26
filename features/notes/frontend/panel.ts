@@ -1,6 +1,7 @@
 // The notes panel on a game's page in the Steam Library.
 // Read-only on Steam's UI: it only adds one element (and a style tag) and never hooks Steam's windows.
 // A cheap 1-second check notices when you open another game; nothing else runs in the background.
+import { heroContainer } from '../../../frontend/suite/hero';
 import { applyTheme, Theme } from '../shared/theme';
 import { onPulse } from '../../../frontend/suite/pulse';
 import { sideColumn } from '../../../frontend/suite/sidecol';
@@ -94,18 +95,6 @@ function currentAppId(): number | undefined {
 }
 
 // ---------- where to put it ----------
-
-/** The big header (hero) image area of the library game page (null unless it is really there). */
-function heroContainer(doc: Document, appid: number): HTMLElement | null {
-	const ok = (e: HTMLElement | null) => !!e && e !== doc.body && e !== doc.documentElement && e.getBoundingClientRect().height >= 100 && e.getBoundingClientRect().width >= 300;
-	const known = doc.querySelector('.NZMJ6g2iVnFsOOp-lDmIP') as HTMLElement | null; // class Steam uses today
-	if (ok(known)) return known;
-	const imgs = Array.from(doc.querySelectorAll(`img[src*="/${appid}/"]`)) as HTMLImageElement[];
-	const hero = imgs.find((i) => /library_hero/.test(i.src)) ?? imgs.find((i) => i.getBoundingClientRect().width > 600);
-	let el: HTMLElement | null = hero?.parentElement ?? null;
-	for (let i = 0; el && i < 6 && el.getBoundingClientRect().height < 100; i++) el = el.parentElement;
-	return ok(el) ? el : null;
-}
 
 // ---------- the editor (same in the side panel and the pop-up) ----------
 

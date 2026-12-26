@@ -368,7 +368,7 @@ export function domBuilder(doc: Document): H<Node> {
 
 /** Styles for the formatted view (uses the panel's theme variables). */
 export const MD_CSS = (scope: string) => `
-${scope} .qn-view{display:block;width:100%;border:1px solid var(--sph-line);border-radius:var(--sph-radius-sm);background:var(--sph-tile);color:var(--sph-strong);font-size:13px;line-height:1.5;padding:8px 10px;overflow:auto;max-height:600px;cursor:text;white-space:pre-wrap;overflow-wrap:anywhere;outline:none}
+${scope} .qn-view{width:100%;border:1px solid var(--sph-line);border-radius:var(--sph-radius-sm);background:var(--sph-tile);color:var(--sph-strong);font-size:13px;line-height:1.5;padding:8px 10px;overflow:auto;max-height:600px;cursor:text;white-space:pre-wrap;overflow-wrap:anywhere;outline:none}
 ${scope} .qn-view:hover,${scope} .qn-view:focus{border-color:var(--sph-accent-soft)}
 ${scope} .qn-md-blank{height:1em}
 ${scope} .qn-md-h{font-weight:700;color:var(--sph-strong);margin:2px 0}

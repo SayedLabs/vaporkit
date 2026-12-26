@@ -104,7 +104,7 @@ export const RatingsSettings = () => {
 			)}
 			{where === 'library' && (
 				<div>
-					<Field label="Where to show it in the Library" description="If the chosen spot can't be found on a page, it falls back to the header image." childrenLayout="below">
+					<Field label="Where to show it in the Library" description="If the chosen spot can't be found or has no room, the card moves to the right column or the header image." childrenLayout="below">
 						<Dropdown rgOptions={LIB_PLACEMENTS.map(([id, label]) => opt(id, label))} selectedOption={lib.placement} onChange={(o: any) => setLib({ placement: o.data })} />
 					</Field>
 					<Field label="What to show in the Library, and in what order" childrenLayout="below">

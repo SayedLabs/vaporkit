@@ -22,13 +22,22 @@ const cls = () => playSectionClasses as Record<string, string> | undefined;
  *  stats row.) */
 export function statsRow(doc: Document): HTMLElement | null {
 	const c = cls();
-	if (!c?.GameStatsSection || !c.PlayBar) return null;
+	if (!c?.GameStatsSection) return null;
+	return firstBar(doc, (bar) => bar.querySelector(`.${c.GameStatsSection}`) as HTMLElement | null);
+}
+
+/** The play bar that sits in the page itself (never the compact copy, see above). */
+export const pagePlayBar = (doc: Document): HTMLElement | null => firstBar(doc, (bar) => bar);
+
+function firstBar(doc: Document, want: (bar: HTMLElement) => HTMLElement | null): HTMLElement | null {
+	const c = cls();
+	if (!c?.PlayBar) return null;
 	const view = doc.defaultView!;
 	const floating = (e: Element | null) => !!e && /^(absolute|fixed)$/.test(view.getComputedStyle(e).position);
-	for (const bar of Array.from(doc.querySelectorAll(`.${c.PlayBar}`))) {
+	for (const bar of Array.from(doc.querySelectorAll(`.${c.PlayBar}`)) as HTMLElement[]) {
 		if (bar.getBoundingClientRect().width <= 0 || floating(bar) || floating(bar.parentElement)) continue;
-		const row = bar.querySelector(`.${c.GameStatsSection}`) as HTMLElement | null;
-		if (row) return row;
+		const found = want(bar);
+		if (found) return found;
 	}
 	return null;
 }
