@@ -1751,7 +1751,7 @@ const ar: Record<string, string> = {
 	"Any discount": "أي خصم",
 	"Show a notice in the Steam window": "أظهر إشعاراً في نافذة Steam",
 	"Last check": "آخر فحص",
-	"{0} · {1} wishlist games · {2} match your alert{3}": "{0} · {1} لعبة في قائمة الرغبات · {2} تطابق تنبيهك",
+	"{0} wishlist games": "{0} لعبة في قائمة الرغبات",
 	"See all deals": "عرض كل العروض",
 	"What your wishlist costs": "تكلفة قائمة رغباتك",
 	"{0} game{1} with a price{2}. Updated with every check.": "{0} لعبة لها سعر{2}. يتحدث مع كل فحص.",
