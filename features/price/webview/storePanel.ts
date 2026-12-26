@@ -1,4 +1,5 @@
 // The "Price history" box on a game's Steam store page.
+import { isOffline, OFFLINE, onBackOnline } from '../../../frontend/suite/online';
 import { btnCss } from '../../../frontend/suite/btn';
 import { parseMoney } from './spending';
 import { asObject, formatMoney, loadPriceData, loadSettings, PriceData, Target } from '../shared/sources';
@@ -27,7 +28,7 @@ const CSS = `
 #${BOX_ID} .sph-tile{background:var(--sph-tile);border-radius:var(--sph-radius-sm);padding:8px 10px}
 #${BOX_ID} .sph-k{color:var(--sph-muted);font-size:11px;text-transform:uppercase;letter-spacing:.3px}
 #${BOX_ID} .sph-v{color:var(--sph-strong);font-size:17px;margin-top:2px;line-height:1.25;overflow-wrap:anywhere}
-#${BOX_ID} .sph-v .sph-cut{color:var(--sph-deal);font-size:13px;margin-inline-start:4px;white-space:nowrap;display:inline-block}
+#${BOX_ID} .sph-v .sph-cut{color:var(--sph-deal);font-size:13px;margin-inline-start:4px;white-space:nowrap;display:inline-block;direction:ltr;unicode-bidi:isolate}
 #${BOX_ID} .sph-s{color:var(--sph-muted);font-size:11px;margin-top:2px}
 #${BOX_ID} .sph-range{display:flex;gap:4px;margin:0 0 6px}
 ${btnCss(`#${BOX_ID} .sph-range button`, true)}
@@ -47,7 +48,7 @@ ${btnCss(`#${BOX_ID} .sph-range button`, true)}
 #${BOX_ID} .sph-st:hover{color:var(--sph-strong)}
 #${BOX_ID} .sph-st-n{flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 #${BOX_ID} .sph-st-x{color:var(--sph-muted);font-size:11px;white-space:nowrap}
-#${BOX_ID} .sph-st .sph-cut{color:var(--sph-deal);font-size:12px}
+#${BOX_ID} .sph-st .sph-cut{direction:ltr;unicode-bidi:isolate;color:var(--sph-deal);font-size:12px}
 #${BOX_ID} .sph-st-p{color:var(--sph-strong);white-space:nowrap;min-width:64px;text-align:end}
 #${BOX_ID} .sph-st-p.sph-good,#${BOX_ID} .sph-good{color:var(--sph-good)}
 #${BOX_ID} .sph-target{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-top:8px;font-size:12px}
@@ -715,7 +716,16 @@ export async function mountStorePanel(appid: number) {
 			if (gen === regionGen) inflight = false;
 		}
 	};
+	/** the last load was without a connection: what it shows can be old or have gaps */
+	let missed = false;
 	const load = async (force: boolean) => {
+		missed = isOffline();
+		if (force && missed && current) {
+			// keep what is on screen: nothing newer can be loaded now
+			const f = box.querySelector('.sph-foot span');
+			if (f) f.textContent = OFFLINE;
+			return;
+		}
 		const key = selected;
 		const gen = ++loadGen;
 		try {
@@ -816,4 +826,10 @@ export async function mountStorePanel(appid: number) {
 		}
 	};
 	load(false);
+	// opened (or refreshed) without a connection: load again when it is back
+	onBackOnline(() => {
+		if (!box.isConnected) return;
+		if (box.dataset.failed === '1') load(false);
+		else if (missed) load(true);
+	});
 }

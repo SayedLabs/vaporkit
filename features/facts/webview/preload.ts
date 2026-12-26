@@ -9,7 +9,10 @@ const ID = 'sfc-store';
 const CSS = `
 #${ID}{font-family:"Motiva Sans",Arial,sans-serif;color:var(--sph-text);box-sizing:border-box;background:var(--sph-panel);border:var(--sph-border);border-radius:var(--sph-radius);padding:12px 16px;margin:0 0 12px;font-size:12px;line-height:1.35}
 #${ID} .sf-h{font-size:10px;letter-spacing:1px;text-transform:uppercase;font-weight:bold;color:var(--sph-faint);margin-bottom:10px}
-${tileCss(`#${ID}`)}`;
+${tileCss(`#${ID}`)}
+#${ID} .sf-t{padding:8px 4px}
+#${ID} .sf-v{font-size:13.5px;line-height:17px}
+#${ID} :is(.sf-v,.sf-k){white-space:normal;overflow-wrap:anywhere;letter-spacing:0}`;
 
 export default async function main(s: Settings) {
 	const m = location.pathname.match(/^\/app\/(\d+)/);

@@ -293,7 +293,7 @@ const WishlistSettings = ({ s, update, setMsg }: PageProps) => {
 			<Field
 				label="Last check"
 				description={
-					st ? `${new Date(st.at).toLocaleString('en-US', { day: 'numeric', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' })} · ${st.total} wishlist games · ${alerts.length} match your alert${st.error ? ` · ${st.error}` : ''}` : 'Not checked yet.'
+					st ? `${new Date(st.at).toLocaleString('en-US', { day: 'numeric', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' })} ${st.error ? '' : ` · ${st.total} wishlist games`} · ${alerts.length} match your alert${st.error ? ` · ${st.error}` : ''}` : 'Not checked yet.'
 				}
 				childrenLayout="below"
 			>
@@ -327,7 +327,7 @@ const WishlistSettings = ({ s, update, setMsg }: PageProps) => {
 			{alerts.slice(0, 8).map((d) => (
 				<div key={d.appid} style={{ ...row, fontSize: 13 }}>
 					<span style={{ flex: 1, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{d.name}</span>
-					{d.cut > 0 && <span style={{ color: '#beee11' }}>-{d.cut}%</span>}
+					{d.cut > 0 && <span style={{ color: 'var(--sph-deal,#beee11)' }}>{`-${d.cut}%`}</span>}
 					{d.targetUnchecked && <span style={{ opacity: 0.6, fontSize: 11 }}>target not checked</span>}
 					{d.targetHit ? <span style={{ color: '#beee11', fontSize: 11 }}>target</span> : d.atLow && <span style={{ color: '#beee11', fontSize: 11 }}>lowest</span>}
 				</div>

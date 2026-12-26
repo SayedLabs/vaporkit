@@ -12,7 +12,8 @@ const line = (t: string) => (rtlText() ? <div dir="rtl">{t}</div> : t);
 const mark = (t: string) => (rtlText() ? `\u2067${t}\u2069` : t);
 const Ask = ({ game, end }: { game?: string; end: (go: boolean) => void }) => (
 	<ConfirmModal
-		strTitle={line(tr('Restart Steam?'))}
+		// (Steam keeps room for a close button at the right of the title: in Arabic that is where it starts)
+		strTitle={rtlText() ? <div dir="rtl" style={{ marginRight: -26 }}>{tr('Restart Steam?')}</div> : 'Restart Steam?'}
 		strDescription={line(game ? tr(`${game} is running and will be closed. Save your game first.`) : tr('Steam closes and opens again by itself.'))}
 		strOKButtonText={mark(tr('Restart Steam'))}
 		strCancelButtonText={mark(tr('Cancel'))}

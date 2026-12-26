@@ -25,6 +25,8 @@ const LOAD: Record<Exclude<Lang, 'en'>, () => Promise<Pack>> = {
 export const normalizeLang = (v: unknown): Lang => (LANGS.some((l) => l.id === v) ? (v as Lang) : 'en');
 
 interface Pattern {
+	/** has a \" · \" of its own */
+	dot: boolean;
 	re: RegExp;
 	/** the longest fixed part: a quick test before the regular expression */
 	lit: string;
@@ -71,6 +73,7 @@ function build(d: Record<string, string>) {
 			re: new RegExp(`^${parts.map((p, i) => escRe(p) + (i < parts.length - 1 ? slot(i) : '')).join('')}$`),
 			lit: parts.reduce((a, b) => (b.length > a.length ? b : a), ''),
 			size: parts.join('').length,
+			dot: en.includes('·'),
 			open: en.startsWith('{0}'),
 			lead: /^[A-Z][A-Za-z ]+: \{0\}\.?$/.test(en),
 			slots: (en.match(/\{\d+\}/g) ?? []).map((x) => Number(x.slice(1, -1))),
@@ -119,27 +122,33 @@ function find(s: string, depth: number): string | undefined {
 	const sorted = /^(.+) ([▾▴])$/.exec(s);
 	const head0 = sorted && find(sorted[1], depth + 1);
 	if (head0) return `${head0} ${sorted![2]}`;
-	for (const p of patterns) {
-		if (p.size >= s.length + 1 || !s.includes(p.lit)) continue;
-		const m = p.re.exec(s);
-		if (!m) continue;
-		// something like "{0} of {1}" must not catch any sentence that has the word in it
-		if (p.size < 12 && !p.lead && !m.slice(1).every((v) => (p.open ? /^([^A-Za-z]*|[A-Z]{2,3} ?)\d/ : /\d/).test(v.trim()) || v.length < 2 || /^[A-Z]{3}$/.test(v) || dict!.has(v.trim()) || onlyDate(v))) continue;
-		const val: Record<number, string> = {};
-		p.slots.forEach((n, i) => {
-			const v = m[i + 1];
-			const t = v.trim();
-			const tr = t && depth < 3 ? find(t, depth + 1) : undefined;
-			val[n] = tr === undefined ? value(v) : v.replace(t, () => tr);
-		});
-		return p.out.replace(/\{(\d+)\}/g, (_, n) => val[n] ?? '');
-	}
-	if (depth > 2) return undefined;
-	// parts next to each other ("34 left · 11h"), and a day or a name with its value ("Dec 22: 1h 5m")
+	// parts next to each other ("34 left · 11h played") are read one by one, unless a sentence of ours has such a dot itself
 	const parts = s.split(' · ');
+	const sentence = (whole: boolean): string | undefined => {
+		for (const p of patterns) {
+			if (!whole && !p.dot) continue;
+			if (p.size >= s.length + 1 || !s.includes(p.lit)) continue;
+			const m = p.re.exec(s);
+			if (!m) continue;
+			// something like "{0} of {1}" must not catch any sentence that has the word in it
+			if (p.size < 12 && !p.lead && !m.slice(1).every((v) => (p.open ? /^([^A-Za-z]*|[A-Z]{2,3} ?)\d/ : /\d/).test(v.trim()) || v.length < 2 || /^[A-Z]{3}$/.test(v) || dict!.has(v.trim()) || onlyDate(v))) continue;
+			const val: Record<number, string> = {};
+			p.slots.forEach((n, i) => {
+				const v = m[i + 1];
+				const t = v.trim();
+				const tr = t && depth < 3 ? find(t, depth + 1) : undefined;
+				val[n] = tr === undefined ? value(v) : v.replace(t, () => tr);
+			});
+			return p.out.replace(/\{(\d+)\}/g, (_, n) => val[n] ?? '');
+		}
+		return undefined;
+	};
+	const said = sentence(parts.length < 2 || depth > 2);
+	if (said !== undefined || depth > 2) return said;
+	// a day or a name with its value ("Dec 22: 1h 5m")
 	if (parts.length > 1) {
 		const done = parts.map((p) => (isName(p) ? undefined : find(p, depth + 1)));
-		return done.some((x) => x !== undefined) ? done.map((x, i) => x ?? value(parts[i])).join(' · ') : undefined;
+		return done.some((x) => x !== undefined) ? done.map((x, i) => x ?? value(parts[i])).join(' · ') : sentence(true);
 	}
 	const pair = /^([^:]{1,60}|.*\d.*): (.+)$/.exec(s);
 	// (a game can be called "Rising Storm 2: Vietnam": only a day, or a word of Vaporkit's own, may stand in front)

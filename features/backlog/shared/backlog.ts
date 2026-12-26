@@ -68,6 +68,8 @@ export interface Settings {
 	collectionIds: Partial<Record<Status, string>>;
 	/** the games this PC put in each collection (by collection id): only those are ever taken out again */
 	collectionApps: Record<string, number[]>;
+	/** the same two for each Steam account (by SteamID), since 1.5.5; the two above are what an older version wrote */
+	collectionsBy: Record<string, { ids: Partial<Record<Status, string>>; apps: Record<string, number[]> }>;
 	/** when a game starts: mark it Playing */
 	autoPlay: AutoPlay;
 	/** 'shared' = same look as Steam Price History; 'own' = the look below */
@@ -92,6 +94,7 @@ export const DEFAULT_SETTINGS: Settings = {
 	collections: false,
 	collectionIds: {},
 	collectionApps: {},
+	collectionsBy: {},
 	autoPlay: 'want',
 	lookFrom: 'shared',
 	look: { ...DEFAULT_LOOK },
@@ -102,6 +105,14 @@ export const DEFAULT_SETTINGS: Settings = {
 };
 
 const pick = <T extends string>(v: unknown, list: readonly T[], d: T): T => (list.includes(v as T) ? (v as T) : d);
+
+const cleanIds = (v: any) => Object.fromEntries(STATUS_IDS.filter((k) => typeof v?.[k] === 'string' && v[k].length < 100).map((k) => [k, v[k]])) as Settings['collectionIds'];
+const cleanApps = (v: any): Settings['collectionApps'] =>
+	Object.fromEntries(
+		Object.entries(v && typeof v === 'object' && !Array.isArray(v) ? v : {})
+			.filter(([k, x]) => k.length < 100 && x && typeof x === 'object')
+			.map(([k, x]) => [k, Object.values(x as object).map(Number).filter((n) => n > 0)]),
+	);
 
 export function normalizeSettings(raw: any): Settings {
 	const r = raw && typeof raw === 'object' ? raw : {};
@@ -118,13 +129,12 @@ export function normalizeSettings(raw: any): Settings {
 		// a status missing from an older file (Endless, added in 1.2) is marked like the others
 		coverStatuses: Object.fromEntries(STATUS_IDS.map((k) => [k, cs[k] !== false])) as Record<Status, boolean>,
 		collections: !!r.collections,
-		collectionIds: Object.fromEntries(
-			STATUS_IDS.filter((k) => typeof r.collectionIds?.[k] === 'string' && r.collectionIds[k].length < 100).map((k) => [k, r.collectionIds[k]]),
-		) as Settings['collectionIds'],
-		collectionApps: Object.fromEntries(
-			Object.entries(r.collectionApps && typeof r.collectionApps === 'object' && !Array.isArray(r.collectionApps) ? r.collectionApps : {})
-				.filter(([k, v]) => k.length < 100 && (Array.isArray(v) || (v && typeof v === 'object')))
-				.map(([k, v]) => [k, Object.values(v as object).map(Number).filter((n) => n > 0)]),
+		collectionIds: cleanIds(r.collectionIds),
+		collectionApps: cleanApps(r.collectionApps),
+		collectionsBy: Object.fromEntries(
+			Object.entries((r.collectionsBy && typeof r.collectionsBy === 'object' ? r.collectionsBy : {}) as Record<string, any>)
+				.filter(([k]) => /^7656119\d{10}$/.test(k))
+				.map(([k, v]) => [k, { ids: cleanIds(v?.ids), apps: cleanApps(v?.apps) }]),
 		),
 		autoPlay: pick(r.autoPlay, ['off', 'want', 'any'] as const, DEFAULT_SETTINGS.autoPlay),
 		lookFrom: pick(r.lookFrom, ['shared', 'own'] as const, DEFAULT_SETTINGS.lookFrom),

@@ -46,19 +46,40 @@ function measureInset(column: HTMLElement): number | undefined {
 	const same = (a: number, b: number) => a >= 4 && a <= 30 && Math.abs(a - b) <= 3;
 	for (const panel of Array.from(column.children)) {
 		if (panel.matches(SIDE_CARDS)) continue;
-		let e: Element | null = panel;
-		for (let i = 0; e && i < 5; i++) {
-			const r = e.getBoundingClientRect();
-			if (r.width < 100 || r.height < 2) break;
-			const [l, t] = [r.left - from, to - r.right];
-			if (same(l, t)) return Math.round((l + t) / 2);
-			const p = getComputedStyle(e);
-			const [pl, pr] = [l + (parseFloat(p.paddingLeft) || 0), t + (parseFloat(p.paddingRight) || 0)];
-			if (same(pl, pr)) return Math.round((pl + pr) / 2);
-			e = e.firstElementChild;
+		// level by level: the heading often reaches from edge to edge and the box is next to it
+		let level: Element[] = [panel];
+		for (let i = 0; i < 5 && level.length; i++) {
+			for (const e of level) {
+				const r = e.getBoundingClientRect();
+				if (r.width < 100 || r.height < 2) continue;
+				const [l, t] = [r.left - from, to - r.right];
+				if (same(l, t)) return (l + t) / 2;
+				const p = getComputedStyle(e);
+				const [pl, pr] = [l + (parseFloat(p.paddingLeft) || 0), t + (parseFloat(p.paddingRight) || 0)];
+				if (same(pl, pr)) return (pl + pr) / 2;
+			}
+			level = level.flatMap((e) => Array.from(e.children)).slice(0, 12);
 		}
 	}
 	return undefined;
+}
+
+/** Our card titles take the colour and letter spacing of Steam's own titles there (a Steam theme can change both). */
+function copyTitle(column: HTMLElement) {
+	const doc = column.ownerDocument;
+	for (const panel of Array.from(column.children)) {
+		if (panel.matches(SIDE_CARDS)) continue;
+		let e: Element | null = panel;
+		for (let i = 0; e && i < 8; i++, e = e.firstElementChild) {
+			if (!Array.from(e.childNodes).some((n) => n.nodeType === 3 && n.textContent?.trim())) continue;
+			const c = getComputedStyle(e);
+			const size = parseFloat(c.fontSize);
+			if (c.textTransform !== 'uppercase' || size < 12 || size > 18) break;
+			doc.documentElement.style.setProperty('--vk-side-title', c.color);
+			doc.documentElement.style.setProperty('--vk-side-space', c.letterSpacing);
+			return;
+		}
+	}
 }
 
 /** A card is often there before Steam's panels: it gets their width as soon as one of them can be measured. */
@@ -69,6 +90,7 @@ function fitSide(card: HTMLElement, column: HTMLElement) {
 	card.dataset.fit = inset === undefined ? `${n + 1}` : '99';
 	if (inset === undefined) return;
 	steamInset = inset;
+	copyTitle(column);
 	card.style.margin = `0 ${inset}px 18px`;
 }
 
@@ -86,7 +108,7 @@ let columnClass = '';
 
 /** One look for every card in that column. The class names differ per card, the values never do. */
 export const sideCardCss = (root: string, c: { title: string; link?: string; body: string; tile: string; value: string; label: string }) => `
-${root} .${c.title}{display:flex;align-items:center;justify-content:space-between;gap:8px;font-size:14px;line-height:18px;letter-spacing:1.4px;text-transform:uppercase;color:var(--sph-title,#8b929a);font-weight:600;padding:0 0 8px;border-bottom:1px solid var(--sph-title-line,rgba(255,255,255,.1));margin-bottom:10px}
+${root} .${c.title}{display:flex;align-items:center;justify-content:space-between;gap:8px;font-size:14px;line-height:18px;letter-spacing:var(--vk-side-space,.84px);text-transform:uppercase;color:var(--vk-side-title,#8b929a);font-weight:600;padding:0 0 8px;border-bottom:1px solid var(--sph-title-line,rgba(255,255,255,.1));margin-bottom:10px}
 ${c.link ? `${root} .${c.title} ${c.link}{color:var(--sph-accent);cursor:pointer;text-transform:none;letter-spacing:0;font-size:12px;font-weight:400;white-space:nowrap}
 ${root} .${c.title} ${c.link}:hover{text-decoration:underline}
 ` : ''}${root} .${c.body}{background:var(--sph-panel);border:var(--sph-border);border-radius:var(--sph-radius);padding:12px}

@@ -272,6 +272,8 @@ function render(d: RatingsData | undefined, mine: number | undefined, s: LibSett
 		if (it.id === 'opencritic') scores.push(item(String(sc.score), 'OpenCritic', tone(sc.score, s), sc.url));
 		if (it.id === 'steam') scores.push(item(`${sc.score}%`, 'Steam', tone(sc.score, s), sc.url));
 	}
+	/** scores from a site (your own is not one) */
+	const found = scores.length > (s.items.some((i) => i.on && i.id === 'mine') ? 1 : 0);
 	if (loading) scores.push(item('…', 'Loading'));
 	const h = d?.hltb;
 	const hl: [string, number | undefined, string, string][] = [
@@ -292,7 +294,7 @@ function render(d: RatingsData | undefined, mine: number | undefined, s: LibSett
 					times.map((t) => `<div class="lc-row"><span>${esc(t[2])}</span><div><i style="width:${Math.max(4, (t[1]! / max) * 100).toFixed(1)}%;background:${t[3]}"></i></div><b>${esc(time(t[1], s.exactTimes))}</b></div>`).join('') +
 					`</div>`
 				: '') +
-			(!scores.length && !times.length ? `<div style="color:var(--sph-muted);font-size:12px">${d && (d.errors?.length ?? 0) < 3 ? 'No ratings found for this game.' : "Couldn't load the ratings right now."}</div>` : '') +
+			(!found && !times.length && !loading ? `<div style="color:var(--sph-muted);font-size:12px;text-align:center${scores.length ? ';margin-top:10px' : ''}">${d && (d.errors?.length ?? 0) < 3 ? 'No ratings found for this game.' : "Couldn't load the ratings right now."}</div>` : '') +
 			`</div>`
 		);
 	}

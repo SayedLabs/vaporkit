@@ -4,6 +4,7 @@
 //  - optional Steam collections, one per status,
 //  - optional "mark as Playing when the game starts".
 // Read-only on Steam's own UI: it adds its own elements and one stylesheet, and never hooks Steam windows.
+import { accountInUse } from '../../../frontend/suite/account';
 import { heroContainer, heroEdge, putOnHero, underNames } from '../../../frontend/suite/hero';
 import { activeLook, getBacklog, isLoadFailed, getSaveError, getSettings, getVersion, load, setSharedLookFromTheme, setStatus, Status, STATUSES, statusLabel, subscribe, svg, fmtDate, updateSettings } from '../shared/backlog';
 import { lookCss, statusColors } from '../shared/theme';
@@ -559,16 +560,30 @@ export function syncCollections(): Promise<string> {
 	return (syncing = run().finally(() => (syncing = undefined)));
 }
 
+/** This account's record of its collections. The record of an older version had no account: it goes to the one whose
+ *  backlog has (at least half of) the games in it, never to another account that signs in first. */
+function myCollections(b: Record<string, unknown>): { ids: Record<string, string>; apps: Record<string, number[]>; old: boolean } {
+	const s = getSettings();
+	const own = s.collectionsBy[accountInUse()];
+	if (own) return { ids: { ...own.ids } as Record<string, string>, apps: { ...own.apps }, old: false };
+	const apps = Object.values(s.collectionApps).flat();
+	const known = Object.keys(b).length > 0 && apps.filter((id) => b[String(id)]).length * 2 >= apps.length;
+	return known ? { ids: { ...s.collectionIds } as Record<string, string>, apps: { ...s.collectionApps }, old: true } : { ids: {}, apps: {}, old: false };
+}
+/** The backlog had games since Steam started: only then an empty one means "all cleared" and not "nothing here yet". */
+let hadGames = false;
+
 async function doSync(): Promise<string> {
 	const cs = W.collectionStore;
 	const as = W.appStore;
 	if (isLoadFailed()) return 'Collections are paused because your saved backlog could not be read.';
 	if (!cs || !as || !steamCollectionsReady()) return 'Steam collections are not ready yet. Try again in a moment.';
 	const b = getBacklog();
-	const ids = { ...getSettings().collectionIds };
-	const put = { ...getSettings().collectionApps };
+	if (Object.keys(b).length) hadGames = true;
+	else if (!hadGames) return 'Your backlog is empty, so your collections were left as they are.';
+	const { ids, apps: put, old } = myCollections(b);
 	let changed = 0;
-	let made = false;
+	let made = old;
 	for (const st of STATUSES) {
 		const name = COLLECTION_PREFIX + st.label;
 		const want = new Map<number, any>();
@@ -623,7 +638,10 @@ async function doSync(): Promise<string> {
 		}
 		changed += add.length + remove.length;
 	}
-	if (made) updateSettings({ ...getSettings(), collectionIds: ids, collectionApps: put });
+	if (made && accountInUse()) {
+		const s = getSettings();
+		updateSettings({ ...s, collectionsBy: { ...s.collectionsBy, [accountInUse()]: { ids, apps: put } }, ...(old ? { collectionIds: {}, collectionApps: {} } : {}) });
+	}
 	diag(`collections synced, ${changed} change(s)`);
 	return changed ? `Collections updated (${changed} change${changed === 1 ? '' : 's'}).` : 'Collections are already up to date.';
 }
@@ -631,7 +649,7 @@ async function doSync(): Promise<string> {
 export async function removeCollections(): Promise<string> {
 	const cs = W.collectionStore;
 	if (!cs || !steamCollectionsReady()) return 'Steam collections are not ready yet. Try again in a moment.';
-	const ids = new Set(Object.values(getSettings().collectionIds));
+	const ids = new Set(Object.values(myCollections(getBacklog()).ids));
 	// turn the sync off first, or a change made meanwhile would make them again
 	updateSettings({ ...getSettings(), collections: false });
 	await syncing?.catch(() => {});
@@ -644,7 +662,9 @@ export async function removeCollections(): Promise<string> {
 		else continue;
 		n++;
 	}
-	updateSettings({ ...getSettings(), collections: false, collectionIds: {}, collectionApps: {} });
+	const left = { ...getSettings().collectionsBy };
+	delete left[accountInUse()];
+	updateSettings({ ...getSettings(), collections: false, collectionIds: {}, collectionApps: {}, collectionsBy: left });
 	return n ? `Removed ${n} backlog collection${n === 1 ? '' : 's'}. Your games and statuses are untouched.` : 'No backlog collections found.';
 }
 
@@ -694,8 +714,10 @@ export async function startLibrary() {
 	diag('start');
 	let lastCollections = getSettings().collections;
 	let lastBacklog = getBacklog();
+	hadGames = Object.keys(lastBacklog).length > 0;
 	subscribe(() => {
 		const s = getSettings();
+		if (!hadGames) hadGames = Object.keys(getBacklog()).length > 0;
 		if (getBacklog() !== lastBacklog || (s.collections && !lastCollections)) syncSoon();
 		lastBacklog = getBacklog();
 		lastCollections = s.collections;

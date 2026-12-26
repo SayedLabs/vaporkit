@@ -1,6 +1,7 @@
 // The artwork picker: a window over Steam for one game.
 // Left: the game, its SteamGridDB match and the four kinds of artwork. Middle: every picture SteamGridDB has.
 // Right: a big preview of the one you picked, with Apply. Loaded only when opened.
+import { onBackOnline } from '../../../frontend/suite/online';
 import { trapTab } from '../../../frontend/suite/focus';
 import { memo, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Kind, KindFilters, KINDS, kindInfo, Motion, NO_FILTERS, normalizeFilters, SavedFilters, Sort, Tag } from '../shared/settings';
@@ -390,6 +391,9 @@ function Picker({ appid, initialKind, onClose }: { appid: number; initialKind: K
 		scrollEl?.scrollTo?.(0, 0);
 		loadPage(0);
 	}, [gameId, kind, motion, style, size, mime, nsfw, humor, epilepsy, s.animated, s.nsfw, s.humor, s.epilepsy]);
+
+	// the connection is back: what failed without it is asked for again
+	useEffect(() => (err && gameId ? onBackOnline(() => (setErr(''), loadPage(list.length ? pageRef.current + 1 : 0))) : undefined), [err, gameId]);
 
 	// next page when the end of the list scrolls into view
 	useEffect(() => {

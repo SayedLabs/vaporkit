@@ -21,7 +21,7 @@ const CSS = `
 #${ID} *,#${POP} *{box-sizing:border-box}
 #${ID}{display:block;margin:0 0 18px}
 .qn-side .qn-title{cursor:pointer}
-.qn-title{display:flex;align-items:center;gap:8px;font-size:14px;letter-spacing:1.4px;text-transform:uppercase;line-height:18px;color:var(--sph-title,#8b929a);font-weight:600;padding:0 0 8px;border-bottom:1px solid var(--sph-title-line,rgba(255,255,255,.1));margin-bottom:10px;user-select:none}
+.qn-title{display:flex;align-items:center;gap:8px;font-size:14px;letter-spacing:var(--vk-side-space,.84px);text-transform:uppercase;line-height:18px;color:var(--vk-side-title,#8b929a);font-weight:600;padding:0 0 8px;border-bottom:1px solid var(--sph-title-line,rgba(255,255,255,.1));margin-bottom:10px;user-select:none}
 .qn-title .qn-name{flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .qn-title .qn-count{font-size:11px;letter-spacing:.5px;text-transform:none;color:var(--sph-faint)}
 .qn-iconbtn{flex:none;width:24px;height:18px;margin:-3px 0;display:inline-flex;align-items:center;justify-content:center;border:0;border-radius:var(--sph-radius-sm);background:transparent;color:var(--sph-muted);cursor:pointer;padding:0;font-size:12px;line-height:1}
@@ -31,8 +31,8 @@ const CSS = `
 .qn-folded .qn-title{margin-bottom:0}
 .qn-folded .qn-body{display:none}
 .qn-body{background:var(--sph-panel);border:var(--sph-border);border-radius:var(--sph-radius);padding:12px}
-.qn-tabs{display:grid;gap:4px;padding:3px;background:var(--sph-tile);border-radius:var(--sph-radius-sm);margin-bottom:8px}
-.qn-tab{position:relative;min-width:0;height:26px;letter-spacing:0;border:0;border-radius:var(--sph-radius-sm);background:transparent;color:var(--sph-muted);font-family:${FONT};font-size:12px;cursor:pointer;padding:0 6px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.qn-tabs{display:flex;flex-wrap:wrap;gap:4px;padding:3px;background:var(--sph-tile);border-radius:var(--sph-radius-sm);margin-bottom:8px}
+.qn-tab{position:relative;flex:1 1 auto;min-width:0;max-width:100%;height:26px;letter-spacing:0;border:0;border-radius:var(--sph-radius-sm);background:transparent;color:var(--sph-muted);font-family:${FONT};font-size:12px;cursor:pointer;padding:0 6px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .qn-tabs.n4 .qn-tab{font-size:11.5px;padding:0 4px}
 .qn-tab:hover{background:var(--sph-hover);color:var(--sph-strong)}
 .qn-tab.on{background:var(--sph-accent);color:var(--sph-accent-ink)}
