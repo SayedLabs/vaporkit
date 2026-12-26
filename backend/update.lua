@@ -153,20 +153,18 @@ local function plugins_dir()
     return fs.join(millennium.steam_path(), "millennium", "plugins")
 end
 
--- Vaporkit's own file, whatever it was named (a second download becomes "vaporkit (1).star"): every copy of it, and
--- the newest version among them
+-- Vaporkit's own file, whatever it was named (a second download becomes "vaporkit (1).star"): every copy of it, as
+-- { path, version }
 local function own_files(dir)
     local ok, list = pcall(fs.list, dir)
-    local mine, newest = {}, nil
+    local mine = {}
     for _, e in ipairs(ok and type(list) == "table" and list or {}) do
         local star = e.is_file and tostring(e.name):lower():match("%.star$") and read_star(e.path)
         if star and star.id == ID then
-            mine[#mine + 1] = e.path
-            local v = parts(star.version)
-            if v and (not newest or compare(v, newest) > 0) then newest = v end
+            mine[#mine + 1] = { path = e.path, version = parts(star.version) or { 0, 0, 0 } }
         end
     end
-    return mine, newest
+    return mine
 end
 
 -- ---------------------------------------------------------------- SHA-256
@@ -230,7 +228,7 @@ end
 
 -- the newest release: { tag, version, sha, size }, or nil and why
 local function latest()
-    local ok, res = pcall(http.request, LATEST, { timeout = 10, user_agent = AGENT, headers = { Accept = "application/vnd.github+json" } })
+    local ok, res = pcall(http.request, LATEST, { timeout = 8, user_agent = AGENT, headers = { Accept = "application/vnd.github+json" } })
     if not ok or type(res) ~= "table" then return nil, "net" end
     if res.status == 404 then return nil, "none" end
     if res.status ~= 200 or not json_ok then return nil, "net" end
@@ -242,17 +240,21 @@ local function latest()
             local sha = tostring(a.digest or ""):lower():match("^sha256:(%x+)$")
             local size = tonumber(a.size) or 0
             -- without GitHub's checksum the download can't be checked, so it is not installed
-            if not sha or #sha ~= 64 or size <= 0 or size > MAX_BYTES then return nil, "bad" end
+            if not sha or #sha ~= 64 or size <= 0 or size > MAX_BYTES then return nil, "page" end
             return { tag = r.tag_name, version = version, sha = sha, size = size }
         end
     end
     return nil, "none"
 end
 
--- is this file the release that was asked for?
+-- did this file arrive whole?
 local function good(path, r)
     local data = read_bin(path)
-    if not data or #data ~= r.size or sha256(data) ~= r.sha then return false end
+    return data ~= nil and #data == r.size and sha256(data) == r.sha
+end
+
+-- is it Vaporkit, in the version its release names?
+local function right(path, r)
     local star = read_star(path)
     local v = star and star.id == ID and parts(star.version)
     return v and compare(v, r.version) == 0 or false
@@ -272,17 +274,21 @@ local function update()
     local r, why = latest()
     if not r then return nil, why end
     local dir = plugins_dir()
-    local mine, now = own_files(dir)
-    if #mine == 0 or not now then return nil, "file" end
+    local mine, old = own_files(dir), {}
+    if #mine == 0 then return nil, "file" end
+    for _, m in ipairs(mine) do
+        local d = compare(m.version, r.version)
+        if d > 0 then return nil, "none" end
+        if d < 0 then old[#old + 1] = m.path end
+    end
     local name = table.concat(r.version, ".")
-    -- the file is this version already: only the restart is missing
-    if compare(r.version, now) == 0 then return name end
-    if compare(r.version, now) < 0 then return nil, "none" end
+    -- every copy is this version already: only the restart is missing
+    if #old == 0 then return name end
 
     -- next to the plugin, so the swap is one step; not named .star, so Millennium never loads a half one
     local tmp = fs.join(dir, "vaporkit-update.tmp")
     pcall(fs.remove, tmp)
-    local ok, res = pcall(http.download, DOWNLOAD:format(r.tag), tmp, { timeout = 120, user_agent = AGENT })
+    local ok, res = pcall(http.download, DOWNLOAD:format(r.tag), tmp, { timeout = 20, user_agent = AGENT })
     if not ok or type(res) ~= "table" or res.status ~= 200 then
         pcall(fs.remove, tmp)
         return nil, "net"
@@ -291,25 +297,35 @@ local function update()
         pcall(fs.remove, tmp)
         return nil, "bad"
     end
+    -- it is what GitHub has, but not a file this version can put in place: trying again would not help
+    if not right(tmp, r) then
+        pcall(fs.remove, tmp)
+        return nil, "page"
+    end
     -- the version from before the update is kept, for going back by hand
     local keep = fs.join(millennium.steam_path(), "millennium-sayedlabs-suite")
     pcall(fs.create_directories, keep)
     keep = fs.join(keep, "vaporkit-previous.star")
     pcall(fs.remove, keep)
-    pcall(fs.copy, mine[1], keep)
+    pcall(fs.copy, old[1], keep)
+    local before = read_bin(old[1])
+    if not before or read_bin(keep) ~= before then
+        pcall(fs.remove, tmp)
+        return nil, "write"
+    end
     -- Usually there is one file. With more, Millennium decides which one it loads, so all of them get the new version.
-    for i = #mine, 2, -1 do
+    for i = #old, 2, -1 do
         local copy = tmp .. i
         pcall(fs.remove, copy)
         pcall(fs.copy, tmp, copy)
-        local done = good(copy, r) and replace(copy, mine[i])
+        local done = good(copy, r) and replace(copy, old[i]) and good(old[i], r)
         pcall(fs.remove, copy)
         if not done then
             pcall(fs.remove, tmp)
             return nil, "write"
         end
     end
-    local done = replace(tmp, mine[1])
+    local done = replace(tmp, old[1]) and good(old[1], r)
     pcall(fs.remove, tmp)
     if not done then return nil, "write" end
     return name
@@ -319,10 +335,11 @@ local last = ""
 
 ---@ffi
 --- Install the newest release. JSON: {"version":"1.6.0"} once it is in place (Steam's next start uses it), or {"error":...}:
---- net (GitHub not reached), none (no newer release), bad (the download was not right), file (own file not found), write.
+--- net (GitHub not reached), none (no newer release), bad (the download was not right), page (only by hand, from its page),
+--- file (own file not found), write.
 ---@return string
 function vkUpdate()
-    last = ""
+    last = '{"busy":true}'
     local ok, version, why = pcall(update)
     if ok and version then last = '{"version":"' .. version .. '"}'
     else last = '{"error":"' .. (ok and why or "write") .. '"}' end
@@ -330,7 +347,7 @@ function vkUpdate()
 end
 
 ---@ffi
---- What the last vkUpdate() answered. Millennium stops waiting after 30 seconds, which a slow download can take.
+--- What the last vkUpdate() answered; {"busy":true} while it works. Millennium stops waiting after 30 seconds.
 ---@return string
 function vkUpdated()
     return last

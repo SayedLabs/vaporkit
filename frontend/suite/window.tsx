@@ -278,6 +278,8 @@ const UPDATE_ERRORS: Record<UpdateError, string> = {
 	net: "GitHub couldn't be reached. Try again later.",
 	none: 'There is no newer version right now.',
 	bad: "The download wasn't right, so nothing was changed. Try again later.",
+	page: "This version can't be installed from here. Get it from its page.",
+	late: 'No answer came, so it is not known if the update was installed. Restart Steam and look at the version here.',
 	file: "Vaporkit's own file wasn't found, so it can't be updated from here. Get the new version from its page.",
 	write: "The plugin file couldn't be replaced. Try again, or get the new version from its page.",
 };

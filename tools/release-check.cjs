@@ -1,4 +1,5 @@
-// Run before a release: node tools/release-check.cjs
+// Runs before a release build: npm run release
+// Then try the Update button from the version before it: old copies read the new file with their own code.
 // The version stands in two places, and the update button goes wrong when they differ.
 const fs = require('fs'), path = require('path');
 process.chdir(path.join(__dirname, '..'));

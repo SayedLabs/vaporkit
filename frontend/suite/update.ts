@@ -5,6 +5,7 @@
 import { mainWindowDoc, onPulse, onWebPage } from './pulse';
 import { notice } from './notice';
 import { onChange, suiteSettings } from './state';
+import { askRestart } from '../../features/tweaks/frontend/askRestart';
 import { VERSION } from './version';
 
 const LATEST = 'https://api.github.com/repos/SayedLabs/vaporkit/releases/latest';
@@ -26,8 +27,8 @@ interface Saved {
 	shown: number;
 }
 
-/** net, none, bad, file and write come from backend/update.lua */
-export type UpdateError = 'net' | 'none' | 'bad' | 'file' | 'write';
+/** net, none, bad, page, file and write come from backend/update.lua; late = it gave no answer */
+export type UpdateError = 'net' | 'none' | 'bad' | 'page' | 'file' | 'write' | 'late';
 export interface UpdateState {
 	busy?: 'check' | 'install';
 	/** the newer version that is out */
@@ -35,7 +36,7 @@ export interface UpdateState {
 	/** installed, and used from Steam's next start on */
 	ready?: string;
 	error?: UpdateError;
-	/** GitHub answered at least once: "you have the newest version" is known, not assumed */
+	/** GitHub answered in the last two days: "you have the newest version" is known, not assumed */
 	known: boolean;
 }
 
@@ -75,12 +76,12 @@ export const onUpdate = (f: () => void) => {
 		subs.delete(f);
 	};
 };
-export const updateState = (): UpdateState => ({ ...st, known: saved.at > 0, latest: isNewer(saved.latest, VERSION) ? saved.latest : undefined });
+export const updateState = (): UpdateState => ({ ...st, known: Math.abs(Date.now() - saved.at) < 2 * DAY, latest: isNewer(saved.latest, VERSION) ? saved.latest : undefined });
 
 /** The page of the newest release, in your web browser. */
 export const openReleasePage = () => (window as any).SteamClient?.URL?.ExecuteSteamURL?.(`steam://openurl_external/${PAGE}`);
 
-/** The version of the newest release; '' when there is none with a plugin file; undefined when GitHub gave no answer. */
+/** The version of the newest release; '' when there is none; undefined when GitHub gave no answer; 'soon' when its file isn't there yet. */
 async function ask(): Promise<string | undefined> {
 	const c = new AbortController();
 	const t = setTimeout(() => c.abort(), 15000);
@@ -91,7 +92,8 @@ async function ask(): Promise<string | undefined> {
 		const j = await r.json();
 		// a release whose file is still being uploaded is not there yet
 		const file = Array.isArray(j?.assets) && j.assets.some((a: any) => a?.name === 'vaporkit.star' && a.state === 'uploaded');
-		return file && numbers(j.tag_name) ? String(j.tag_name).replace(/^v/, '') : '';
+		if (!numbers(j?.tag_name)) return '';
+		return file ? String(j.tag_name).replace(/^v/, '') : 'soon';
 	} catch {
 		return undefined;
 	} finally {
@@ -104,11 +106,12 @@ export async function checkUpdate(byHand = false): Promise<void> {
 	if (st.busy || st.ready) return;
 	set({ busy: 'check' });
 	const v = await ask();
-	if (v !== undefined) save({ at: Date.now(), latest: v });
+	// (not written down for 'soon': asked again in an hour, not tomorrow)
+	if (v !== undefined && v !== 'soon') save({ at: Date.now(), latest: v });
 	set({ error: v === undefined && byHand ? 'net' : undefined });
 }
 
-const answer = (v: unknown): { version?: string; error?: UpdateError } | undefined => {
+const answer = (v: unknown): { version?: string; error?: UpdateError; busy?: boolean } | undefined => {
 	// (Millennium can hand JSON text back already parsed)
 	if (v && typeof v === 'object') return v;
 	try {
@@ -122,14 +125,36 @@ export async function installUpdate(): Promise<void> {
 	if (st.busy || st.ready) return;
 	set({ busy: 'install' });
 	let r = answer(await backend.vkUpdate().catch(() => undefined));
-	// Millennium waits 30 seconds for an answer; the download goes on after that, and this question waits behind it
-	for (let i = 0; i < 5 && !r; i++) r = answer(await backend.vkUpdated().catch(() => undefined));
-	if (r?.version) set({ ready: r.version });
-	else {
+	// Millennium waits 30 seconds for an answer; the backend goes on after that, so ask what became of it
+	for (const until = Date.now() + 60000; (!r || r.busy) && Date.now() < until; ) {
+		await new Promise((f) => setTimeout(f, 2000));
+		r = answer(await backend.vkUpdated().catch(() => undefined));
+	}
+	if (r?.version && isNewer(r.version, VERSION)) {
+		set({ ready: r.version });
+		remind(r.version);
+	} else if (r?.version) {
+		// the newer release was taken back: the newest one is the version that runs now
+		save({ at: Date.now(), latest: '' });
+		set({ error: 'none' });
+	} else {
 		// the release was taken back
 		if (r?.error === 'none') save({ latest: '' });
-		set({ error: r?.error ?? 'write' });
+		set({ error: r?.error ?? 'late' });
 	}
+}
+
+/** Installed, and Vaporkit's window was closed without restarting: say once that the restart is still missing. */
+function remind(v: string) {
+	let said = false;
+	const stop = onPulse(() => {
+		const doc = mainWindowDoc();
+		if (!doc?.body || doc.visibilityState !== 'visible' || onWebPage() || doc.getElementById('sls-back')) return;
+		// (the first look can come before "stop" is there: then the next one stops)
+		if (said) return stop();
+		said = true;
+		notice(doc, `Vaporkit ${v} is installed. Restart Steam to use it.`, { id: 'sls-upd', ms: 20000, action: { label: 'Restart Steam', run: askRestart } });
+	});
 }
 
 const wanted = () => suiteSettings()?.updates !== false;

@@ -4,6 +4,7 @@
   "scripts": {
     "dev": "starlight watch",
     "build": "node -e \"require('fs').mkdirSync('out',{recursive:true})\" && starlight pack --release",
+    "release": "node tools/release-check.cjs && npm run build",
     "prepare": "starlight lsp"
   },
   "devDependencies": {

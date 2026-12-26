@@ -2399,6 +2399,8 @@ const ar: Record<string, string> = {
 	"You have {0}, the newest version.": "لديك {0}، وهو أحدث إصدار.",
 	"You have {0}.": "لديك {0}.",
 	"GitHub couldn't be reached. Try again later.": "تعذر الوصول إلى GitHub. حاول لاحقاً.",
+	"This version can't be installed from here. Get it from its page.": "لا يمكن تثبيت هذا الإصدار من هنا. حمّله من صفحته.",
+	"No answer came, so it is not known if the update was installed. Restart Steam and look at the version here.": "لم يصل رد، فلا يُعرف هل ثُبّت التحديث. أعد تشغيل Steam ثم انظر إلى رقم الإصدار هنا.",
 	"There is no newer version right now.": "لا يوجد إصدار أحدث حالياً.",
 	"The download wasn't right, so nothing was changed. Try again later.": "لم يكن الملف المحمّل سليماً، فلم يتغير شيء. حاول لاحقاً.",
 	"Vaporkit's own file wasn't found, so it can't be updated from here. Get the new version from its page.": "لم يُعثر على ملف Vaporkit، لذا لا يمكن تحديثه من هنا. حمّل الإصدار الجديد من صفحته.",
