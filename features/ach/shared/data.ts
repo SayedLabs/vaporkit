@@ -624,6 +624,35 @@ export interface PointsState {
 }
 
 /**
+ * A full list with its global %. Steam only loads those for a game whose details something asks for (its page does), and
+ * answers 0% for all of them until then: so ask for the details here, wait for the numbers, and let go again.
+ */
+async function achWithGlobal(appid: number): Promise<AchResult> {
+	const first = await getGameAch(appid, false, false);
+	const apps = W.SteamClient?.Apps;
+	if (!first || first.list.length < first.total || hasGlobal(first) || typeof apps?.RegisterForAppDetails !== 'function') return first;
+	let handle: any;
+	try {
+		handle = apps.RegisterForAppDetails(appid, () => {});
+		let last: AchResult = first;
+		// usually there after 0.3 s
+		for (const until = Date.now() + 2000; Date.now() < until; ) {
+			await sleep(150);
+			last = (await getGameAch(appid, true, false)) ?? last;
+			if (last && hasGlobal(last)) break;
+		}
+		return last;
+	} catch (e) {
+		diag('data', `app ${appid}: details not loaded: ${e}`);
+		return first;
+	} finally {
+		try {
+			handle?.unregister?.();
+		} catch {}
+	}
+}
+
+/**
  * Counts points for the given games that don't have them yet (needs each game's full list: one Steam call per game,
  * one at a time, most played first). Updates the rows in place and saves the points. Stops when cancelScan() is called.
  */
@@ -633,10 +662,7 @@ export async function countPoints(rows: GameRow[], onUpdate: (s: PointsState) =>
 	try {
 		const disk = await loadSaved();
 		if (loadFailed) return;
-		let todo = rows.filter((r) => needsPoints(r)).sort((a, b) => b.played - a.played || b.done - a.done);
-		// games whose list came without global %: looked at again at the end, twice, as Steam often has it by then
-		let again: GameRow[] = [];
-		let round = 0;
+		const todo = rows.filter((r) => needsPoints(r)).sort((a, b) => b.played - a.played || b.done - a.done);
 		let counted = 0;
 		let n = 0;
 		let unsaved = false;
@@ -652,16 +678,13 @@ export async function countPoints(rows: GameRow[], onUpdate: (s: PointsState) =>
 				continue;
 			}
 			const r = todo.shift()!;
-			const a = await getGameAch(r.appid, false, false);
+			const a = await achWithGlobal(r.appid);
 			if (my !== gen) break;
 			const e = withPoints(a ?? undefined);
 			if (a && a.list.length >= a.total && !hasGlobal(a)) {
-				if (round < 2) again.push(r);
 				// not saved: "no global %" can also be Steam being slow, so it is asked again after a restart
-				else {
-					r.np = true;
-					pointsTried.add(r.appid);
-				}
+				r.np = true;
+				pointsTried.add(r.appid);
 			} else if (e && a) {
 				(saved ?? disk)[r.appid] = e;
 				r.done = a.done;
@@ -672,17 +695,11 @@ export async function countPoints(rows: GameRow[], onUpdate: (s: PointsState) =>
 				unsaved = true;
 			} else pointsTried.add(r.appid);
 			if (++n % 8 === 0 || !todo.length) {
-				onUpdate({ left: todo.length + again.length, counted });
+				onUpdate({ left: todo.length, counted });
 				persist();
 				unsaved = false;
 			}
 			await sleep(150);
-			if (!todo.length && again.length && my === gen) {
-				await sleep(2500);
-				todo = again;
-				again = [];
-				round++;
-			}
 		}
 		if (my === gen) onUpdate({ left: 0, counted });
 		if (unsaved) persist(); // cancelled between saves: write what was counted before the list is freed
