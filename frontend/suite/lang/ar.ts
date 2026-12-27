@@ -2192,7 +2192,7 @@ const ar: Record<string, string> = {
 	"The plugin HLTB for Steam is on too, so HowLongToBeat times show twice on a game's page. Nothing breaks. Turn one of the two off if you want them once.": "إضافة HLTB for Steam تعمل أيضاً، لذلك تظهر أوقات HowLongToBeat مرتين في صفحة اللعبة. لا يتعطل شيء. أوقف إحداهما إذا أردت ظهورها مرة واحدة.",
 	"Light · less than 1 MB of memory": "خفيفة · أقل من 1 MB من الذاكرة",
 	"Light · about 1 MB of memory": "خفيفة · نحو 1 MB من الذاكرة",
-	"Light · about 1 MB, game pages open a little slower": "خفيفة · نحو 1 MB، وتفتح صفحات الألعاب أبطأ قليلاً",
+	"Light · 1 MB, pages 0.1 s slower": "خفيفة · 1 MB، والصفحات أبطأ 0.1 ثانية",
 	"Measured in Steam while the feature is on. All features together add about 3 MB of memory. A window it opens takes a little more until you close it.": "قيس داخل Steam والميزة تعمل. كل الميزات معاً تضيف نحو 3 MB من الذاكرة. والنافذة التي تفتحها الميزة تأخذ أكثر قليلاً حتى تغلقها.",
 	"Another plugin ({0}) is on and does the same as Vaporkit's {1}, so Vaporkit's waits.": "توجد إضافة أخرى تعمل ({0}) وتفعل ما تفعله ميزة Vaporkit {1}، لذلك تنتظر ميزة Vaporkit.",
 	"Other plugins that do the same as some Vaporkit features are on, so those features wait.": "توجد إضافات أخرى تفعل ما تفعله بعض ميزات Vaporkit، لذلك تنتظر تلك الميزات.",

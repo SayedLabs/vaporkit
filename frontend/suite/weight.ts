@@ -8,7 +8,7 @@ import { FeatKey } from './registry';
 
 const SMALL = 'Light · less than 1 MB of memory';
 const DATA: Partial<Record<FeatKey, string>> = {
-	loadmore: 'Light · about 1 MB, game pages open a little slower',
+	loadmore: 'Light · 1 MB, pages 0.1 s slower',
 	presets: 'Light · about 1 MB of memory',
 };
 
