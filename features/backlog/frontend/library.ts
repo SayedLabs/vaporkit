@@ -173,8 +173,6 @@ function coverCss(): string {
 // the app id is the number right before the file (or one folder of letters/numbers before it)
 const COVER_RE = /\/(\d+)\/(?:[^/?#]+\/)?[^/?#]*(?:library_600x900|library_capsule)|\/(\d+)_library_600x900|\/customimages\/(\d+)p\./;
 let coverObs: MutationObserver | undefined;
-/** not watched before this time (see watchCovers) */
-let coverPause = 0;
 let coverDoc: Document | undefined;
 
 /** The status to show on one picture, or '' for none. */
@@ -188,12 +186,25 @@ function coverStatus(img: HTMLImageElement): string {
 
 function tagCover(img: HTMLImageElement) {
 	const st = coverStatus(img);
+	const box = img.parentElement;
+	if (st && box && restless(box)) return;
 	if ((img.dataset.slb ?? '') !== st) {
 		if (st) img.dataset.slb = st;
 		else delete img.dataset.slb;
 	}
-	const box = img.parentElement;
 	if (box && box.tagName === 'DIV') tagBox(box);
+}
+
+/** A box whose mark is put back again and again (another script keeps changing it) is left alone from then on. */
+const marks = new WeakMap<Element, { n: number; at: number }>();
+function restless(box: HTMLElement): boolean {
+	const now = Date.now();
+	const m = marks.get(box);
+	if (!m || now - m.at > 5000) {
+		marks.set(box, { n: (m?.n ?? 0) > 60 ? 61 : 1, at: now });
+		return (m?.n ?? 0) > 60;
+	}
+	return ++m.n > 60;
 }
 
 /** The box shows a mark when one of its own pictures is a marked cover (a blur layer or icon beside it does not count). */
@@ -229,20 +240,18 @@ function watchCovers(doc: Document) {
 		coverObs = undefined;
 		return;
 	}
-	if ((coverObs && coverDoc === doc) || Date.now() < coverPause) return;
+	if (coverObs && coverDoc === doc) return;
 	coverObs?.disconnect();
 	coverDoc = doc;
-	let runs = 0;
-	let since = 0;
-	coverObs = new MutationObserver((recs) => {
-		// another script (a theme, a plugin) that answers our marks with a new picture would go round for ever: take a break
-		if (Date.now() - since > 1000) (since = Date.now()), (runs = 0);
-		if (++runs > 200) {
-			coverObs?.disconnect();
-			coverObs = undefined;
-			coverPause = Date.now() + 10000;
-			return;
-		}
+	// Marked in the next frame, never inside the observer: another script (a theme, a plugin) that answers a mark with
+	// a new picture would otherwise go round with us without Steam ever getting a turn, and Steam would hang.
+	let waiting: MutationRecord[] = [];
+	coverObs = new MutationObserver((list) => {
+		if (!waiting.length) doc.defaultView?.requestAnimationFrame(() => mark(waiting.splice(0)));
+		waiting.push(...list);
+	});
+	const mark = (recs: MutationRecord[]) => {
+		if (coverDoc !== doc || !coverObs) return;
 		for (const r of recs) {
 			if (r.type === 'attributes') {
 				if ((r.target as Element).tagName === 'IMG') tagCover(r.target as HTMLImageElement);
@@ -257,7 +266,7 @@ function watchCovers(doc: Document) {
 				else if (el.firstElementChild) el.querySelectorAll('img').forEach((i) => tagCover(i as HTMLImageElement));
 			});
 		}
-	});
+	};
 	coverObs.observe(doc.body, { childList: true, subtree: true, attributes: true, attributeFilter: ['src'] });
 	tagAll(doc);
 }
