@@ -21,6 +21,8 @@ export interface SuiteSettings {
 	lang: Lang;
 	/** look for a new version of Vaporkit once a day, and say so */
 	updates: boolean;
+	/** a new user has not opened the window or chosen a feature yet: Vaporkit says where to do it */
+	welcome?: boolean;
 }
 
 export interface OldInfo {
@@ -33,7 +35,7 @@ export interface OldInfo {
  *  slOld() are other authors' plugins, which only make their feature wait while they are on. */
 const OURS = ['price', 'ratings', 'gift', 'ach', 'play', 'backlog', 'notes', 'cleaner', 'loadmore'];
 
-const ALL_ON = () => Object.fromEntries(SUITE_ENGINES.map((k) => [k, true])) as Record<SuiteEngine, boolean>;
+const ALL = (on: boolean) => Object.fromEntries(SUITE_ENGINES.map((k) => [k, on])) as Record<SuiteEngine, boolean>;
 
 let suite: SuiteSettings | undefined;
 let old: Record<string, OldInfo> = {};
@@ -73,7 +75,8 @@ const parse = (v: unknown) => {
 /** legacyMill: what a settings file without the millButtons flag means (a file from before the flag keeps all three buttons). */
 function normalize(raw: any, legacyMill = !!raw): SuiteSettings {
 	const f = raw?.features && typeof raw.features === 'object' ? raw.features : {};
-	const features = ALL_ON();
+	const features = ALL(true);
+	// (a feature that is newer than the file starts on for someone who already uses Vaporkit)
 	for (const k of SUITE_ENGINES) features[k] = f[k] !== false;
 	return {
 		v: 1,
@@ -84,6 +87,7 @@ function normalize(raw: any, legacyMill = !!raw): SuiteSettings {
 		millButtons: typeof raw?.millButtons === 'boolean' ? raw.millButtons : legacyMill,
 		lang: normalizeLang(raw?.lang),
 		updates: raw?.updates !== false,
+		...(raw?.welcome === true ? { welcome: true } : {}),
 	};
 }
 
@@ -260,14 +264,24 @@ export async function setUpdates(on: boolean) {
 	emit();
 }
 
+/** A new user found the window: the hint about it is not needed again. */
+export async function welcomed() {
+	if (!suite?.welcome) return;
+	const { welcome: _, ...rest } = suite;
+	suite = rest;
+	emit();
+	await saveSuite();
+}
+
 /** Turn a whole group (or everything) on or off. */
 export async function setMany(keys: FeatKey[], on: boolean) {
 	for (const k of keys) await setFeature(k, on);
 }
 
 /**
- * First run. A new user gets every feature on. Someone coming from the old separate SayedLabs plugins gets
- * only the features they had (the others can be turned on any time).
+ * First run. Everything starts off, and a new user chooses what to turn on (see startWelcome). Someone coming from
+ * the old separate SayedLabs plugins gets the features they had. Only after a damaged settings file, when nobody
+ * knows what was on, everything is on as before.
  */
 async function firstRun(): Promise<SuiteSettings> {
 	// had the old plugin = its file is still in Millennium's plugins folder, or it is turned on.
@@ -277,9 +291,9 @@ async function firstRun(): Promise<SuiteSettings> {
 	const seen = (key: string) => OURS.includes(key) && !!(old[key]?.on || old[key]?.file);
 	const migrated = OURS.filter(seen);
 	const any = migrated.length > 0;
-	const features = ALL_ON();
-	// the features that never were a SayedLabs plugin always start on
-	if (any) for (const k of SUITE_ENGINES) features[k] = OURS.includes(k) ? seen(k) : true;
+	const fresh = !any && !wasDamaged;
+	const features = ALL(wasDamaged && !any);
+	if (any) for (const k of SUITE_ENGINES) features[k] = seen(k);
 	// the Price History family follows its own saved settings; with no Price History before, it starts off
 	// (never touching a settings file that is already there)
 	const p0 = await loadPrice();
@@ -289,7 +303,13 @@ async function firstRun(): Promise<SuiteSettings> {
 		setPrice({ ...p, modules: { prices: false, ratings, stats: false, wishlist: false } });
 		await flushPrice();
 	}
-	return { v: 1, features, setupAt: Date.now(), migrated, header: true, millButtons: false, lang: 'en', updates: true };
+	// the store features are switches in Price History's own settings. Region compare has its own, so that turning
+	// Price History on does not turn on a second feature. (Settings that could not be read are never replaced.)
+	if (fresh && priceLoaded()) {
+		setPrice({ ...p0, modules: { prices: false, ratings: false, stats: false, wishlist: false }, sections: p0.sections.map((s) => (s.id === 'regional' ? { ...s, on: false } : s)) });
+		await flushPrice();
+	}
+	return { v: 1, features, setupAt: Date.now(), migrated, header: true, millButtons: false, lang: 'en', updates: true, ...(fresh ? { welcome: true } : {}) };
 }
 
 /** the settings file was damaged and had no good copy: set aside, everything on/off starts again */

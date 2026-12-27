@@ -4,7 +4,7 @@ import { Component, ReactNode, useEffect, useRef, useState } from 'react';
 import { Engine, FEATS, Feat, FeatKey, GROUPS, iconSvg } from './registry';
 import {
 	blockedByOld, bootOldInfo, flushAll, isOldUnknown, isOn, isReadOnly, settingsWereDamaged, loadEngine, needsRestart, oldInfo, onChange, refreshOld, saveHasFailed, setFeature,
-	setHeader, setLang, setMany, setMillButtons, setUpdates, startError, suiteSettings,
+	setHeader, setLang, setMany, setMillButtons, setUpdates, startError, suiteSettings, welcomed,
 } from './state';
 import { loadPrice, priceLoaded, usePrice } from '../../features/price/frontend/store';
 import { applyTheme } from '../../features/price/shared/theme';
@@ -378,6 +378,20 @@ function GeneralPage() {
 	);
 }
 
+/** While nothing is on: what to do here. */
+function Welcome() {
+	return (
+		<div className={`${ID}-note`}>
+			<span className="t">
+				<b>Choose what you want to use.</b> <span>Every feature is off until you turn it on. Use the switches below, and click a card for its settings.</span>
+			</span>
+			<button className={`${ID}-btn`} onClick={() => setMany(FEATS.map((f) => f.key), true)}>
+				Turn everything on
+			</button>
+		</div>
+	);
+}
+
 function Home({ go }: { go: (p: PageId) => void }) {
 	const on = FEATS.filter((f) => status(f) === 'on').length;
 	const wait = FEATS.filter((f) => status(f) === 'wait').length;
@@ -386,6 +400,7 @@ function Home({ go }: { go: (p: PageId) => void }) {
 	return (
 		<div>
 			<Notices />
+			{on + wait === 0 && !isReadOnly() && <Welcome />}
 			<div className={`${ID}-sum`}>
 				<span>
 					<Counted n={on} text={on === 1 ? 'feature on' : 'features on'} />
@@ -867,6 +882,7 @@ async function openNow(page: PageId) {
 	try {
 		root = W.SP_REACTDOM.createRoot(back);
 		root.render(<SuiteWindow initial={page} onClose={closeSuite} />);
+		void welcomed();
 		// after the field itself (React listens on the same element, and was first): leave the field, so the next
 		// Escape closes the window
 		back.addEventListener('keydown', (e) => {

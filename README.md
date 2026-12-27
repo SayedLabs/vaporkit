@@ -17,7 +17,7 @@ You need Steam with [Millennium](https://steambrew.app). Vaporkit is made and te
 2. Put it in `Steam\millennium\plugins\`.
 3. Restart Steam, turn **Vaporkit** on in Millennium's Plugins list, and restart Steam once more.
 
-Open it with the Vaporkit button at the top of Steam, next to your profile picture.
+Open it with the Vaporkit button at the top of Steam, next to your profile picture. Every feature is off at first: turn on the ones you want on the Overview page.
 
 **Updating:** when a new version is out, Vaporkit tells you. Press **Update**, then restart Steam.
 
