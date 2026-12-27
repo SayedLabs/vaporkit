@@ -170,9 +170,15 @@ function matchLook(doc: Document, box: HTMLElement) {
 			if (lost) e.className = 'sls-tb';
 			// (compared, not trusted: a theme can style Steam's button by a name ours leaves out, or load after ours was drawn)
 			if (model.matches(':hover') || e.matches(':hover')) continue;
+			// first without what was copied before: when the classes do it by themselves again, hovering works again too
+			e.style.transition = 'none';
+			e.style.backgroundColor = '';
+			e.style.borderRadius = '';
 			const c = view.getComputedStyle(e);
 			if (c.backgroundColor !== m.backgroundColor) e.style.backgroundColor = m.backgroundColor;
 			if (c.borderRadius !== m.borderRadius) e.style.borderRadius = m.borderRadius;
+			void c.backgroundColor;
+			e.style.transition = '';
 		}
 	}
 	// an icon in the same tone as its button can't be seen
@@ -184,14 +190,26 @@ function matchLook(doc: Document, box: HTMLElement) {
 		// Steam's (or the theme's) own icon colour, unless it can't be seen at all; else whichever of black and white shows best
 		const [black, white] = ['rgb(0, 0, 0)', 'rgb(255, 255, 255)'];
 		const plain = (contrast(white, back) ?? 0) >= 2.5 ? white : black;
-		box.style.setProperty('--vk-tb', s && (contrast(s.color, back) ?? 0) >= 2 ? s.color : plain);
+		// (a see-through button says nothing about contrast: then the neighbour's colour is right as it is)
+		const known = contrast(white, back) !== undefined;
+		if (s && (contrast(s.color, back) ?? 9) >= 2) box.style.setProperty('--vk-tb', s.color);
+		else if (known) box.style.setProperty('--vk-tb', plain);
+		else box.style.removeProperty('--vk-tb');
 	}
 }
 
 /** A full row (a theme gave it a fixed width, and may move more buttons in later): everything in it gets a little smaller. */
 function shareRow(row: HTMLElement, box: HTMLElement) {
-	if (!box.dataset.moved || row.dataset.vkFit || row.scrollWidth <= row.clientWidth + 1 || !/^row/.test(getComputedStyle(row).flexDirection)) return;
-	row.dataset.vkFit = '1';
+	if (!box.dataset.moved) return;
+	const w = String(row.clientWidth);
+	if (row.dataset.vkFit) {
+		if (row.dataset.vkFit === w) return;
+		// another width: it may have room again
+		delete row.dataset.vkFit;
+		delete box.dataset.full;
+	}
+	if (row.scrollWidth <= row.clientWidth + 1 || !/^row/.test(getComputedStyle(row).flexDirection)) return;
+	row.dataset.vkFit = w;
 	box.dataset.full = '1';
 }
 
@@ -209,7 +227,7 @@ function place(open: () => void, mill: boolean) {
 	let box = doc.getElementById(ID);
 	// a Steam theme can show Millennium's two buttons itself (it marks that with an element with id "sl-mill"); then they are not added twice
 	const showMill = mill && !doc.getElementById('sl-mill');
-	if (box && box.parentElement === controls && (!avatar || box.nextElementSibling === avatar) && box.dataset.mill === String(showMill)) {
+	if (box && box.parentElement === controls && (!avatar || box.nextElementSibling === avatar) && box.dataset.mill === String(showMill) && model?.isConnected !== false) {
 		// often at first (a theme's styles can come late), then now and then (a theme setting can change them)
 		if (++compared < 12 || compared % 10 === 0) matchLook(doc, box);
 		shareRow(controls as HTMLElement, box);

@@ -24,7 +24,11 @@ export function notice(doc: Document, text: string, o: { id: string; bad?: boole
 	try {
 		applyTheme(doc, currentPrice()?.theme ?? DEFAULT_THEME);
 	} catch {}
+	// above the ones that are already there
+	const view = doc.defaultView;
+	const bottom = Array.from(doc.querySelectorAll<HTMLElement>('[data-vk-notice]')).reduce((b, n) => Math.max(b, (view?.innerHeight ?? 0) - n.getBoundingClientRect().top + 10), FOOTER + 14);
 	const t = doc.createElement('div');
+	t.dataset.vkNotice = '1';
 	t.id = o.id;
 	t.className = 'sph-ui';
 	t.dataset.sphWin = 'library';
@@ -32,7 +36,7 @@ export function notice(doc: Document, text: string, o: { id: string; bad?: boole
 	const msg = doc.createElement('span');
 	msg.textContent = text;
 	t.appendChild(msg);
-	t.style.cssText = `position:fixed;left:50%;bottom:${FOOTER + 14}px;transform:translateX(-50%);z-index:9002;max-width:min(560px,90vw);padding:10px 16px;border-radius:var(--sph-radius,8px);
+	t.style.cssText = `position:fixed;left:50%;bottom:${Math.round(bottom)}px;transform:translateX(-50%);z-index:9002;max-width:min(560px,90vw);padding:10px 16px;border-radius:var(--sph-radius,8px);
 background:var(--sph-page,#23262e);border:1px solid var(--sph-line,rgba(255,255,255,.12));box-shadow:0 12px 32px #000a;font:13px/1.4 "Motiva Sans",Arial,sans-serif;
 color:${o.bad ? 'var(--sph-bad,#ff7b7b)' : 'var(--sph-strong,#dcdedf)'};text-align:center`;
 	if (o.action) {

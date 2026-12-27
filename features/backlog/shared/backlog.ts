@@ -1,6 +1,6 @@
 // Backlog data + settings, kept in memory and saved to <Steam>/millennium-backlog-tracker/*.json.
 // One store shared by the settings page and the Library code (same JS context), so both always agree.
-import { mine } from '../../../frontend/suite/account';
+import { accountInUse, mine, whenAccount } from '../../../frontend/suite/account';
 import { DEFAULT_LOOK, Look, normalizeLook, normalizeStatusColors, STATUS_KEYS, StatusColorChoice, StatusKey } from './theme';
 import { SortMode, SORT_IDS } from './list';
 import { LIMITS, Pool, POOL_IDS } from './next';
@@ -275,6 +275,11 @@ function retryLoad() {
 		const need = () => (loadFailed && !damaged) || settingsLocked;
 		if (w === undefined || !need()) {
 			retrying = false;
+			// nobody was signed in yet: that is no broken file, so read it as soon as somebody is
+			if (loadFailed && !damaged && !accountInUse()) {
+				whenAccount().then(() => loadFailed && !damaged && retryLoad());
+				return;
+			}
 			if (loadFailed && !damaged) {
 				loadErr = `${UNOPENED_MSG} Restart Steam to try again.`;
 				emit();
@@ -358,11 +363,21 @@ export async function refreshSharedLook() {
 function saveBacklogSoon() {
 	clearTimeout(saveTimer);
 	if (loadFailed) return;
-	saveTimer = setTimeout(() => {
-		mine(() => backend.blWrite('backlog', JSON.stringify({ v: 1, games: backlog })))
-			.then((ok: unknown) => saved(ok, 'backlog'))
-			.catch(() => saved(false, 'backlog'));
-	}, 300);
+	saveTries = 0;
+	saveTimer = setTimeout(saveBacklog, 300);
+}
+
+let saveTries = 0;
+/** Saves it; when that fails, again after 5 s, 10 s, 20 s... (at most every 5 minutes) until it works. */
+function saveBacklog() {
+	const what = backlog;
+	const done = (ok: unknown) => {
+		saved(ok, 'backlog');
+		if (ok !== false || what !== backlog || loadFailed) return; // (a newer change saves itself)
+		clearTimeout(saveTimer);
+		saveTimer = setTimeout(saveBacklog, Math.min(300000, 5000 * 2 ** saveTries++));
+	};
+	mine(() => backend.blWrite('backlog', JSON.stringify({ v: 1, games: what }))).then(done, () => done(false));
 }
 
 export function setStatus(appid: number, s: Status | undefined, name?: string) {

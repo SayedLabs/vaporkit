@@ -11,6 +11,7 @@ import { lookCss, statusColors } from '../shared/theme';
 import { diag } from '../shared/diag';
 import { currentPrice, priceFileExisted, priceLoaded } from '../../price/frontend/store';
 import { followNeighbour } from '../../../frontend/suite/fit';
+import { guardHold } from '../../../frontend/suite/guard';
 import { notice } from '../../../frontend/suite/notice';
 import { onPulse } from '../../../frontend/suite/pulse';
 import { getCollection, steamCollectionsReady, userCollections, whenSteamReady } from '../../../frontend/suite/ready';
@@ -40,7 +41,7 @@ const CSS = `
 #${MENU} button{justify-content:flex-start}
 #${MENU} button.clr{justify-content:center;--c:var(--sph-muted)}
 #${MENU} button.wide{grid-column:1 / -1;justify-content:center}
-#${CTL}.under{position:relative;z-index:1;margin:10px 20px 0;box-shadow:0 2px 8px #0005}
+#${CTL}.under{backdrop-filter:none;position:relative;z-index:1;margin:10px 20px 0;box-shadow:0 2px 8px #0005}
 #${CTL}.under .seg button{min-width:0;overflow:hidden}
 #${CTL}.under .seg button span{overflow:hidden;text-overflow:ellipsis}
 #${CTL}.under:not(.pill):not(.icons){container-type:inline-size}
@@ -172,6 +173,8 @@ function coverCss(): string {
 // the app id is the number right before the file (or one folder of letters/numbers before it)
 const COVER_RE = /\/(\d+)\/(?:[^/?#]+\/)?[^/?#]*(?:library_600x900|library_capsule)|\/(\d+)_library_600x900|\/customimages\/(\d+)p\./;
 let coverObs: MutationObserver | undefined;
+/** not watched before this time (see watchCovers) */
+let coverPause = 0;
 let coverDoc: Document | undefined;
 
 /** The status to show on one picture, or '' for none. */
@@ -226,10 +229,20 @@ function watchCovers(doc: Document) {
 		coverObs = undefined;
 		return;
 	}
-	if (coverObs && coverDoc === doc) return;
+	if ((coverObs && coverDoc === doc) || Date.now() < coverPause) return;
 	coverObs?.disconnect();
 	coverDoc = doc;
+	let runs = 0;
+	let since = 0;
 	coverObs = new MutationObserver((recs) => {
+		// another script (a theme, a plugin) that answers our marks with a new picture would go round for ever: take a break
+		if (Date.now() - since > 1000) (since = Date.now()), (runs = 0);
+		if (++runs > 200) {
+			coverObs?.disconnect();
+			coverObs = undefined;
+			coverPause = Date.now() + 10000;
+			return;
+		}
 		for (const r of recs) {
 			if (r.type === 'attributes') {
 				if ((r.target as Element).tagName === 'IMG') tagCover(r.target as HTMLImageElement);
@@ -492,6 +505,7 @@ function tick() {
 	if (el && el.isConnected && Number(el.dataset.app) === appid && el.dataset.place === s.place && el.dataset.style === s.style) {
 		if (el.dataset.v !== String(getVersion()) && !(menuFor === appid && doc.getElementById(MENU))) renderCtl(el, appid);
 		// the ratings card may arrive after us, or go away
+		if (s.place === 'underPlay' && el.previousElementSibling) followNeighbour(el, el.previousElementSibling, '0 0 16px'); // (a theme's styles can come late)
 		if (s.place !== 'underPlay' && ++avoidTick % 3 === 0) {
 			const hero = heroContainer(doc, appid);
 			if (hero) avoidOthers(el, hero);
@@ -556,7 +570,7 @@ export function syncCollections(): Promise<string> {
 		do {
 			dirty = false;
 			if (!getSettings().collections) break;
-			msg = await doSync();
+			msg = await guardHold('backlog', doSync);
 		} while (dirty);
 		return msg || 'Collections are off.';
 	};
@@ -575,6 +589,9 @@ function myCollections(b: Record<string, unknown>): { ids: Record<string, string
 }
 /** The backlog had games since Steam started: only then an empty one means "all cleared" and not "nothing here yet". */
 let hadGames = false;
+
+/** Steam's own work on a collection may never answer (no connection): then this run ends, and the next change tries again. */
+const inTime = (p: unknown) => Promise.race([Promise.resolve(p), new Promise((_, no) => setTimeout(() => no(new Error('Steam did not answer')), 15000))]);
 
 async function doSync(): Promise<string> {
 	const cs = W.collectionStore;
@@ -600,7 +617,7 @@ async function doSync(): Promise<string> {
 		if (!c) {
 			if (!want.size) continue;
 			c = cs.NewUnsavedCollection(name, undefined, Array.from(want.values()));
-			await c.Save();
+			await inTime(c.Save());
 			if (c.id) {
 				ids[st.id] = String(c.id);
 				put[c.id] = Array.from(want.keys());
@@ -660,8 +677,8 @@ export async function removeCollections(): Promise<string> {
 	let n = 0;
 	for (const c of [...userCollections()]) {
 		if (!ids.has(String(c?.id)) && !names.has(String(c?.displayName ?? ''))) continue;
-		if (typeof c.Delete === 'function') await c.Delete();
-		else if (typeof cs.DeleteCollection === 'function') await cs.DeleteCollection(c.id);
+		if (typeof c.Delete === 'function') await inTime(c.Delete());
+		else if (typeof cs.DeleteCollection === 'function') await inTime(cs.DeleteCollection(c.id));
 		else continue;
 		n++;
 	}

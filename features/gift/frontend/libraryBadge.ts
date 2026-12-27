@@ -137,7 +137,11 @@ function update() {
 	}
 	const text = `🎁 ${gift.person ? `Gifted by ${gift.person}` : 'Received as a gift'}${gift.date ? ` · ${formatDate(gift)}` : ''}`;
 	// Already in place: no need to search for the play bar again.
-	if (existing?.isConnected && existing.dataset.app === String(appId) && (existing as any)._text === text) return;
+	if (existing?.isConnected && existing.dataset.app === String(appId) && (existing as any)._text === text) {
+		// (a theme's styles can come after it)
+		if (existing.previousElementSibling) followNeighbour(existing, existing.previousElementSibling);
+		return;
+	}
 	const { el: playBar, how } = findPlayBar(doc);
 	if (!playBar) {
 		existing?.remove();

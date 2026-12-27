@@ -34,6 +34,9 @@ async function choose() {
 /** SteamID of the account whose files are in use ('' until `mine` has run once). */
 export const accountInUse = () => current;
 
+/** Settles once the account is known, however long that takes (Steam can wait at its sign-in screen for minutes). */
+export const whenAccount = (): Promise<void> => (current ? Promise.resolve() : (asking ??= choose()));
+
 /** Runs a backend call on the signed-in account's files. Waits until Steam knows who that is. */
 export async function mine<T>(call: () => Promise<T>): Promise<T> {
 	if (!current) {

@@ -6,7 +6,7 @@
 const KEY = 'sayedlabs.vaporkit.guard';
 /** how long Vaporkit's own start counts as "the start" */
 const START = 45000;
-/** a click that hangs Steam does so at once */
+/** a click that hangs Steam does so at once (work that starts later marks itself, see guardHold) */
 const USED = 3000;
 /** a start cut short once can be anything (a PC that was turned off); twice in a row is a pattern */
 const STARTS = 2;
@@ -65,6 +65,17 @@ export function guardUse(key: string) {
 		marks = { ...marks, used: undefined };
 		write();
 	}, USED);
+}
+
+/** Work of this feature that runs later than the click that caused it: marked until it is over. */
+export async function guardHold<T>(key: string, work: () => Promise<T>): Promise<T> {
+	guardUse(key);
+	clearTimeout(timer);
+	try {
+		return await work();
+	} finally {
+		guardUse(key);
+	}
 }
 
 export function guardClear() {

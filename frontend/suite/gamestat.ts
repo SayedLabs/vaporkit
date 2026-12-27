@@ -194,8 +194,8 @@ export function makeStat(o: { id: string; label: string; icon: string; order: nu
 		el.dataset.app = String(appid);
 		if (el.parentElement !== row) {
 			row.appendChild(el);
-			delete el.dataset.w;
 		}
+		delete el.dataset.w; // something else to show: measured again
 		fitBar(el);
 	};
 }

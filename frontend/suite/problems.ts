@@ -4,7 +4,7 @@ import { FeatKey } from './registry';
 import { guardUse } from './guard';
 import { notice } from './notice';
 import { mainWindowDoc, onPulse, onWebPage } from './pulse';
-import { isOldUnknown, isReady, pausedFeats, waitingFeats } from './state';
+import { blockerName, isOldUnknown, isReady, pausedFeats, waitingFeats } from './state';
 
 /** Whose box was clicked. */
 const OWNER: [string, FeatKey][] = [
@@ -59,7 +59,7 @@ export function startProblems(open: () => void) {
 		if (!p) {
 			const [w, ...rest] = newlyWaiting();
 			if (w)
-				notice(doc, rest.length ? 'Other plugins that do the same as some Vaporkit features are on, so those features wait.' : `Another plugin (${w.oldName}) is on and does the same as Vaporkit's ${w.name}, so Vaporkit's waits.`, {
+				notice(doc, rest.length ? 'Other plugins that do the same as some Vaporkit features are on, so those features wait.' : `Another plugin (${blockerName(w)}) is on and does the same as Vaporkit's ${w.name}, so Vaporkit's waits.`, {
 					id: 'sls-waits',
 					ms: 30000,
 					action: { label: 'Show me', run: open },

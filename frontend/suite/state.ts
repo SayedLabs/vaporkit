@@ -1,5 +1,5 @@
 // Which features are on, starting them (each one's code is only loaded when it is on), and the first-run setup.
-import { Engine, FEATS, FeatKey, SUITE_ENGINES, SuiteEngine } from './registry';
+import { Engine, Feat, FEATS, FeatKey, SUITE_ENGINES, SuiteEngine } from './registry';
 import { currentPrice, flushPrice, loadPrice, priceFileExisted, priceLoaded, setPrice } from '../../features/price/frontend/store';
 import { current as factSettings } from '../../features/facts/shared/settings';
 import { guardStart, guardUse } from './guard';
@@ -134,6 +134,9 @@ export function blockedByOld(k: FeatKey, o: Record<string, OldInfo> = bootOld): 
 	return f.engine === 'price' && !!o.price?.on;
 }
 
+/** The name of the plugin it waits for. */
+export const blockerName = (f: Feat, o: Record<string, OldInfo> = bootOld) => (o[f.old]?.on ? f.oldName : FEATS.find((x) => x.key === 'prices')!.oldName);
+
 /** What the user chose (before the "old plugin still on" check). */
 export function isOn(k: FeatKey, p: PriceSettings | undefined = currentPrice()): boolean {
 	if ((SUITE_ENGINES as string[]).includes(k)) return !!suite?.features[k as SuiteEngine];
@@ -154,8 +157,10 @@ export function engineWanted(e: Engine): boolean {
 /** On and allowed to run now. */
 export const engineActive = (e: Engine) => ready && !readOnly && engineWanted(e) && !bootOld[e]?.on && !paused.has(e);
 
+/** The feature that was used when Steam stopped (several can share one engine: this one is named first). */
+let usedFeat: Feat | undefined;
 /** The features that are on but left out of this session, and why. */
-export const pausedFeats = () => FEATS.filter((f) => paused.has(f.engine) && isOn(f.key) && !blockedByOld(f.key)).map((f) => ({ f, why: paused.get(f.engine)! }));
+export const pausedFeats = () => FEATS.filter((f) => paused.has(f.engine) && isOn(f.key) && !blockedByOld(f.key)).map((f) => ({ f, why: paused.get(f.engine)! })).sort((a, b) => Number(b.f === usedFeat) - Number(a.f === usedFeat));
 /** The features that are on but wait for another plugin to be turned off. */
 export const waitingFeats = () => (ready && !oldUnknown ? FEATS.filter((f) => isOn(f.key) && blockedByOld(f.key)) : []);
 /** Another plugin that shows the same as a part of ours, without a reason for the feature to wait. */
@@ -319,7 +324,7 @@ async function firstRun(): Promise<SuiteSettings> {
 	const features = ALL(wasDamaged && !any);
 	if (any) for (const k of SUITE_ENGINES) features[k] = seen(k);
 	// the Price History family follows its own saved settings; with no Price History before, it starts off
-	// (never touching a settings file that is already there)
+	// (a settings file that is already there keeps everything but, for a new user, its on/off switches)
 	const p0 = await loadPrice();
 	if (any && !seen('price') && !priceFileExisted()) {
 		const p = p0;
@@ -344,7 +349,7 @@ export async function boot() {
 	const before = guardStart();
 	const usedOne = FEATS.find((f) => f.key === before.used);
 	if (before.atStart) for (const e of ['price', ...SUITE_ENGINES] as Engine[]) paused.set(e, 'start');
-	else if (usedOne) paused.set(usedOne.engine, 'used');
+	else if (usedOne) paused.set((usedFeat = usedOne).engine, 'used');
 	let raw: unknown = '';
 	for (let i = 0; i < 4; i++) {
 		raw = await backend.slGet().catch(() => 'ERR');
