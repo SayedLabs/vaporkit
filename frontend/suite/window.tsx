@@ -15,6 +15,7 @@ import { ARM_MS, restartSteam, runningGame } from './restart';
 import { Counted, DialogButton, Field, Section, Toggle, UI_CSS, SLIP } from './ui';
 import { checkUpdate, installUpdate, onUpdate, openReleasePage, UpdateError, updateState } from './update';
 import { VERSION } from './version';
+import { WEIGHT_TIP, weightOf, weightText } from './weight';
 
 export type PageId = 'home' | FeatKey | 'general' | 'look' | 'data';
 
@@ -90,6 +91,10 @@ const CSS = `
 .${ID}-card p{margin:0;flex:1;color:var(--sph-muted,#8f98a0);font-size:12.5px;display:-webkit-box;-webkit-line-clamp:5;-webkit-box-orient:vertical;overflow:hidden}
 .${ID}-card.off .nm{color:var(--sph-text,#c6d4df)}
 .${ID}-chip{align-self:flex-start;font-size:11px;padding:1px 8px;border-radius:999px;background:var(--sph-fill,rgba(255,255,255,.06));color:var(--sph-muted,#8f98a0)}
+.${ID}-meta{display:flex;flex-wrap:wrap;gap:6px}
+.${ID}-meta:empty{display:none}
+#${ID}-head .${ID}-chip{display:inline-block;margin-top:6px}
+.${ID}-chip.wH{background:color-mix(in srgb,var(--sph-mid,#f5c542) 16%,transparent);color:var(--sph-mid,#f5c542)}
 .${ID}-chip.on{background:color-mix(in srgb,var(--sph-good,#6dd36d) 16%,transparent);color:var(--sph-good,#6dd36d)}
 .${ID}-chip.wait{background:color-mix(in srgb,var(--sph-mid,#f5c542) 16%,transparent);color:var(--sph-mid,#f5c542)}
 .${ID}-tbl{width:100%;font-size:13px;color:inherit;border-collapse:collapse;margin:6px 0 18px}
@@ -408,6 +413,12 @@ function Welcome() {
 	);
 }
 
+/** How much memory the feature takes, so it can be weighed before it is turned on. */
+function WeightChip({ k }: { k: FeatKey }) {
+	const w = weightOf(k);
+	return w ? <span className={`${ID}-chip w${w.level[0]}`} title={WEIGHT_TIP}>{weightText(w)}</span> : null;
+}
+
 function Home({ go }: { go: (p: PageId) => void }) {
 	const on = FEATS.filter((f) => status(f) === 'on').length;
 	const wait = FEATS.filter((f) => status(f) === 'wait').length;
@@ -456,7 +467,10 @@ function Home({ go }: { go: (p: PageId) => void }) {
 											<Switch on={isOn(f.key)} label={f.name} onChange={(v) => setFeature(f.key, v)} />
 										</div>
 										<p>{f.blurb}</p>
-										{st === 'wait' && <span className={`${ID}-chip ${st}`}>{STATUS_TEXT[st]}</span>}
+										<div className={`${ID}-meta`}>
+											<WeightChip k={f.key} />
+											{st === 'wait' && <span className={`${ID}-chip ${st}`}>{STATUS_TEXT[st]}</span>}
+										</div>
 									</div>
 								);
 							})}
@@ -719,6 +733,7 @@ function SuiteWindow({ initial, onClose }: { initial: PageId; onClose: () => voi
 					<div className="tx">
 						<h2>{title}</h2>
 						<p>{blurb}</p>
+						{f && <WeightChip k={f.key} />}
 					</div>
 					{f && <Switch on={isOn(f.key)} label={`Turn on or off: ${f.name}`} onChange={(v) => setFeature(f.key, v)} />}
 					<button id={`${ID}-x`} aria-label="Close" title="Close (Esc)" onClick={onClose}>

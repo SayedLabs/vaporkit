@@ -156,6 +156,8 @@ export const engineActive = (e: Engine) => ready && !readOnly && engineWanted(e)
 
 /** The features that are on but left out of this session, and why. */
 export const pausedFeats = () => FEATS.filter((f) => paused.has(f.engine) && isOn(f.key) && !blockedByOld(f.key)).map((f) => ({ f, why: paused.get(f.engine)! }));
+/** The features that are on but wait for another plugin to be turned off. */
+export const waitingFeats = () => (ready && !oldUnknown ? FEATS.filter((f) => isOn(f.key) && blockedByOld(f.key)) : []);
 export const isPaused = (k: FeatKey) => paused.has(FEATS.find((f) => f.key === k)!.engine);
 /** Start what was left out (one feature, or everything). */
 export function resume(e?: Engine) {
