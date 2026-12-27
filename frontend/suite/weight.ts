@@ -1,18 +1,16 @@
-// How much each feature costs, measured once in Steam (Task Manager's memory of Steam's processes and the time its
-// scripts take), with the feature on and off. Fixed numbers on purpose: measuring while you play would cost more
-// than most features do.
+// How much each feature costs, measured once in real Steam by starting it with only that feature on and with every
+// feature off. Fixed words on purpose: measuring while you play would cost more than the features do.
+//
+// December 2026, script memory of Steam's main page (about 80 MB by itself; it differs by 0.45 MB from start to start):
+// one feature adds less than that, only Library Load More (0.9 MB) stands out and Profile Presets was unclear (0.4 and
+// 1.4 MB); all of them together add 2.6 MB. Opening a game page: Library Load More about 0.13 s, all together 0.35 s.
 import { FeatKey } from './registry';
 
-export type Level = 'Light' | 'Medium' | 'Heavy';
-export interface Weight {
-	level: Level;
-	/** memory it adds to Steam while it is on, in MB (0 = less than 1) */
-	mb: number;
-}
+const SMALL = 'Light · less than 1 MB of memory';
+const DATA: Partial<Record<FeatKey, string>> = {
+	loadmore: 'Light · about 1 MB, game pages open a little slower',
+	presets: 'Light · about 1 MB of memory',
+};
 
-const DATA: Partial<Record<FeatKey, Weight>> = {};
-
-export const WEIGHT_TIP = 'Measured in Steam with this feature on and off. It differs a little from PC to PC.';
-export const weightOf = (k: FeatKey): Weight | undefined => DATA[k];
-/** "Light · about 2 MB of memory" */
-export const weightText = (w: Weight) => (w.mb < 1 ? `${w.level} · less than 1 MB of memory` : `${w.level} · about ${w.mb} MB of memory`);
+export const WEIGHT_TIP = 'Measured in Steam while the feature is on. All features together add about 3 MB of memory. A window it opens takes a little more until you close it.';
+export const weightText = (k: FeatKey): string => DATA[k] ?? SMALL;
