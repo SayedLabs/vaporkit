@@ -2,6 +2,7 @@
 import { Engine, FEATS, FeatKey, SUITE_ENGINES, SuiteEngine } from './registry';
 import { currentPrice, flushPrice, loadPrice, priceFileExisted, priceLoaded, setPrice } from '../../features/price/frontend/store';
 import { current as factSettings } from '../../features/facts/shared/settings';
+import { guardStart, guardUse } from './guard';
 import { Lang, normalizeLang } from './i18n';
 import type { Settings as PriceSettings } from '../../features/price/shared/settings';
 import { current as tweaks } from '../../features/tweaks/shared/settings';
@@ -52,6 +53,8 @@ let oldUnknown = false;
 let setupWaits = false;
 const started = new Set<Engine>();
 const failed = new Map<Engine, string>();
+/** left out of this session because Steam stopped last time: while it was used, or during the start (see guard.ts) */
+const paused = new Map<Engine, 'used' | 'start'>();
 const subs = new Set<() => void>();
 const emit = () => subs.forEach((f) => f());
 
@@ -149,7 +152,18 @@ export function engineWanted(e: Engine): boolean {
 }
 
 /** On and allowed to run now. */
-export const engineActive = (e: Engine) => ready && !readOnly && engineWanted(e) && !bootOld[e]?.on;
+export const engineActive = (e: Engine) => ready && !readOnly && engineWanted(e) && !bootOld[e]?.on && !paused.has(e);
+
+/** The features that are on but left out of this session, and why. */
+export const pausedFeats = () => FEATS.filter((f) => paused.has(f.engine) && isOn(f.key) && !blockedByOld(f.key)).map((f) => ({ f, why: paused.get(f.engine)! }));
+export const isPaused = (k: FeatKey) => paused.has(FEATS.find((f) => f.key === k)!.engine);
+/** Start what was left out (one feature, or everything). */
+export function resume(e?: Engine) {
+	const list = e ? [e] : [...paused.keys()];
+	list.forEach((x) => paused.delete(x));
+	emit();
+	list.forEach((x) => void startEngine(x));
+}
 
 /** Ratings & HLTB also waits for the old separate Game Ratings plugin. */
 export const ratingsAllowed = () => !bootOld.ratings?.on;
@@ -204,6 +218,7 @@ async function saveSuite() {
 
 export async function setFeature(k: FeatKey, on: boolean) {
 	if (!ready || readOnly) return; // nothing is changed before the saved settings are read
+	if (on) guardUse(k);
 	if ((SUITE_ENGINES as string[]).includes(k)) {
 		if (!suite) return;
 		suite = { ...suite, features: { ...suite.features, [k]: on } };
@@ -223,6 +238,8 @@ export async function setFeature(k: FeatKey, on: boolean) {
 		emit();
 	}
 	const f = FEATS.find((x) => x.key === k)!;
+	// switched off and on by hand: that is a choice to start it
+	if (!on && !engineWanted(f.engine)) paused.delete(f.engine);
 	if (on) startEngine(f.engine);
 	else stopEngine(f.engine);
 	emit();
@@ -317,6 +334,10 @@ let wasDamaged = false;
 export const settingsWereDamaged = () => wasDamaged;
 
 export async function boot() {
+	const before = guardStart();
+	const usedOne = FEATS.find((f) => f.key === before.used);
+	if (before.atStart) for (const e of ['price', ...SUITE_ENGINES] as Engine[]) paused.set(e, 'start');
+	else if (usedOne) paused.set(usedOne.engine, 'used');
 	let raw: unknown = '';
 	for (let i = 0; i < 4; i++) {
 		raw = await backend.slGet().catch(() => 'ERR');

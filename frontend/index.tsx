@@ -10,6 +10,7 @@ import { adopt, setLanguage, watchDoc } from './suite/i18n';
 import { startWebPages } from './suite/webpages';
 import { startUpdates } from './suite/update';
 import { startWelcome } from './suite/welcome';
+import { startProblems } from './suite/problems';
 import { FEATS, iconSvg } from './suite/registry';
 import { usePrice } from '../features/price/frontend/store';
 import { sendPictureKey } from '../features/price/frontend/bridge';
@@ -123,6 +124,7 @@ export default definePlugin(() => {
 			onChange(syncHeader);
 			startUpdates(() => openWindow('general'));
 			startWelcome(() => openWindow());
+			startProblems(() => openWindow());
 		})
 		.catch((e) => console.error('[Vaporkit] start failed', e));
 	return {

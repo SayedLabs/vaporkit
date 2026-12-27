@@ -1,4 +1,5 @@
 // "Restart Steam", used by the settings window and the Steam menu.
+import { guardClear } from './guard';
 import { flushAll } from './state';
 
 const W = window as any;
@@ -21,6 +22,7 @@ export async function restartSteam(): Promise<void> {
 	busy = true;
 	setTimeout(() => (busy = false), 15000);
 	await Promise.race([flushAll().catch(() => {}), new Promise((r) => setTimeout(r, 3000))]);
+	guardClear();
 	try {
 		W.SteamClient?.User?.StartRestart?.(false);
 	} catch (e) {

@@ -4,7 +4,7 @@ import { Component, ReactNode, useEffect, useRef, useState } from 'react';
 import { Engine, FEATS, Feat, FeatKey, GROUPS, iconSvg } from './registry';
 import {
 	blockedByOld, bootOldInfo, flushAll, isOldUnknown, isOn, isReadOnly, settingsWereDamaged, loadEngine, needsRestart, oldInfo, onChange, refreshOld, saveHasFailed, setFeature,
-	setHeader, setLang, setMany, setMillButtons, setUpdates, startError, suiteSettings, welcomed,
+	isPaused, pausedFeats, resume, setHeader, setLang, setMany, setMillButtons, setUpdates, startError, suiteSettings, welcomed,
 } from './state';
 import { loadPrice, priceLoaded, usePrice } from '../../features/price/frontend/store';
 import { applyTheme } from '../../features/price/shared/theme';
@@ -127,7 +127,7 @@ function hadOld(): boolean {
 type Status = 'on' | 'off' | 'wait';
 function status(f: Feat): Status {
 	if (!isOn(f.key)) return 'off';
-	return blockedByOld(f.key) ? 'wait' : 'on';
+	return blockedByOld(f.key) || isPaused(f.key) ? 'wait' : 'on';
 }
 const STATUS_TEXT: Record<Status, string> = { on: 'On', off: 'Off', wait: 'Waiting' };
 
@@ -234,6 +234,22 @@ function Notices({ f }: { f?: Feat }) {
 					<span className="t">This feature could not start: {e}</span>
 				</div>,
 			);
+	}
+	const paused = pausedFeats().filter((x) => !f || x.f.engine === f.engine);
+	if (paused.length) {
+		const atStart = paused[0].why === 'start';
+		out.push(
+			<div key="ps" className={`${ID}-note warn`}>
+				<span className="t">
+					{atStart
+						? 'Steam stopped twice in a row while it was starting, so every feature is paused for now. If it happens again after you start them, turn them on one at a time to find the one that does it.'
+						: `Steam stopped right after ${paused[0].f.name} was used, so this feature is paused for now. Another plugin or a theme can be the cause too.`}
+				</span>
+				<button className={`${ID}-btn`} onClick={() => resume(atStart ? undefined : paused[0].f.engine)}>
+					{atStart ? 'Start them' : 'Start it'}
+				</button>
+			</div>,
+		);
 	}
 	if (needsRestart())
 		out.push(
@@ -410,7 +426,7 @@ function Home({ go }: { go: (p: PageId) => void }) {
 				</span>
 				{showWait && wait > 0 && (
 					<span>
-						<b>{wait}</b> {isOldUnknown() ? 'waiting for the plugin check' : 'waiting for another plugin to be turned off'}
+						<b>{wait}</b> {isOldUnknown() ? 'waiting for the plugin check' : pausedFeats().length ? 'waiting (see above)' : 'waiting for another plugin to be turned off'}
 					</span>
 				)}
 				<span className="sp" />
