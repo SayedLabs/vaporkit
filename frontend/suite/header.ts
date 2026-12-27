@@ -22,6 +22,7 @@ const CSS = `
 #${ID}{display:flex;align-items:center;gap:8px;margin:0 8px 0 0;-webkit-app-region:no-drag}
 #${ID} .sls-tb{display:flex;align-items:center;justify-content:center;box-sizing:border-box;margin:0;padding:0;width:var(--vk-tb-w,32px);height:var(--vk-tb-h,24px);animation:none;cursor:pointer;color:var(--vk-tb,var(--sl-muted,#b8bcbf))}
 #${ID} .sls-tb:hover{color:var(--vk-tb,var(--sl-strong,#fff))}
+#${ID} .sls-tb[data-copied]:hover{filter:brightness(1.2)}
 #${ID} .sls-tb svg{flex:none;width:15px;height:15px;fill:none;stroke:currentColor;stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round}
 /* a theme moved the row: keep to its own distances, and share the room when the row is full */
 #${ID}[data-moved]{margin:0;gap:inherit;flex-direction:inherit}
@@ -178,6 +179,7 @@ function matchLook(doc: Document, box: HTMLElement) {
 			if (c.backgroundColor !== m.backgroundColor) e.style.backgroundColor = m.backgroundColor;
 			if (c.borderRadius !== m.borderRadius) e.style.borderRadius = m.borderRadius;
 			void c.backgroundColor;
+			e.toggleAttribute('data-copied', !!e.style.backgroundColor); // (its own hover colour can't show then)
 			e.style.transition = '';
 		}
 	}
