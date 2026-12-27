@@ -64,6 +64,14 @@ export function tickMenus() {
 
 // ---------------------------------------------------------------- the Steam menu (its own small window)
 
+/** The pieces of text in a menu entry: its name, and with some themes a description and a shortcut too. */
+function textsOf(el: Element): Text[] {
+	const out: Text[] = [];
+	const walker = el.ownerDocument.createTreeWalker(el, 4 /* text */);
+	for (let n = walker.nextNode(); n; n = walker.nextNode()) if (n.nodeValue?.trim()) out.push(n as Text);
+	return out;
+}
+
 function addRestart(popup: any): void {
 	const doc = popup?.m_popup?.document as Document | undefined;
 	if (!running || !current().restartItem || !doc) return;
@@ -71,19 +79,20 @@ function addRestart(popup: any): void {
 	const items = Array.from(doc.querySelectorAll<HTMLElement>('#popup_target [role=menuitem]'));
 	const last = items[items.length - 1];
 	const ours = doc.getElementById(RESTART_ID);
-	// another plugin (Steam Librarian has one too) may already show it: one is enough
+	// another plugin or theme (Steam Librarian, Steam Enhanced) may already show it: one is enough
 	const names = ['Restart Steam', tr('Restart Steam')];
-	if (items.some((i) => i !== ours && names.includes(i.textContent?.trim() ?? ''))) {
+	if (items.some((i) => i !== ours && textsOf(i).some((t) => names.includes(t.nodeValue!.trim())))) {
 		ours?.remove();
 		return;
 	}
 	if (!last || ours || tooOften(doc, 10, 2000)) return;
 	const it = last.cloneNode(true) as HTMLElement;
 	it.id = RESTART_ID;
-	// the innermost element that holds the text, so Steam's own spacing stays
-	let label: Element = it;
-	for (let c: Element | undefined = label; c; c = Array.from(label.children).find((x) => x.textContent?.trim())) label = c;
-	label.textContent = tr('Restart Steam');
+	// only the words change, so Steam's own spacing stays (a description of "Exit" does not belong to ours)
+	const [label, ...rest] = textsOf(it);
+	if (!label) return;
+	label.nodeValue = tr('Restart Steam');
+	for (const t of rest) t.nodeValue = '';
 	it.addEventListener('click', (e) => {
 		e.preventDefault();
 		e.stopPropagation();
