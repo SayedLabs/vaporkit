@@ -10,6 +10,8 @@ import { activeLook, getBacklog, isLoadFailed, getSaveError, getSettings, getVer
 import { lookCss, statusColors } from '../shared/theme';
 import { diag } from '../shared/diag';
 import { currentPrice, priceFileExisted, priceLoaded } from '../../price/frontend/store';
+import { followNeighbour } from '../../../frontend/suite/fit';
+import { notice } from '../../../frontend/suite/notice';
 import { onPulse } from '../../../frontend/suite/pulse';
 import { getCollection, steamCollectionsReady, userCollections, whenSteamReady } from '../../../frontend/suite/ready';
 import { playSectionClasses } from 'millennium';
@@ -389,6 +391,7 @@ function mountUnder(doc: Document, appid: number, el: HTMLElement | null): boole
 	el.dataset.app = String(appid);
 	renderCtl(el, appid);
 	if (spot.nextElementSibling !== el) spot.insertAdjacentElement('afterend', el);
+	followNeighbour(el, spot, '0 0 16px');
 	return true;
 }
 
@@ -713,6 +716,7 @@ export async function startLibrary() {
 	await load();
 	diag('start');
 	let lastCollections = getSettings().collections;
+	let lastError = '';
 	let lastBacklog = getBacklog();
 	hadGames = Object.keys(lastBacklog).length > 0;
 	subscribe(() => {
@@ -721,6 +725,11 @@ export async function startLibrary() {
 		if (getBacklog() !== lastBacklog || (s.collections && !lastCollections)) syncSoon();
 		lastBacklog = getBacklog();
 		lastCollections = s.collections;
+		// a status that was not saved must not look saved
+		const err = isLoadFailed() ? '' : getSaveError();
+		const doc = mainDocument();
+		if (err && err !== lastError && doc?.body) notice(doc, err, { id: 'slb-toast', bad: true, ms: 12000 });
+		lastError = err;
 		// redraw right away instead of waiting for the next tick
 		try {
 			tick();

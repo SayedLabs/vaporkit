@@ -60,7 +60,7 @@ const ICON =
 	'<circle cx="9" cy="8" r="3.2"/><path d="M3 19.5c0-3.3 2.7-5.5 6-5.5s6 2.2 6 5.5"/><path d="M15.5 5.2a3 3 0 010 5.6M17.5 14.4c2.1.6 3.5 2.4 3.5 5.1"/></svg>';
 
 // before Size on Disk (order 2): the row reads Play time, Achievements, Players, Size on Disk
-const draw = makeStat({ id: ID, label: 'Players', icon: ICON, order: 1, skip: '#playercount-badge', name: 'Player Count' });
+const draw = makeStat({ id: ID, label: 'Players', icon: ICON, order: 1, skip: '#playercount-badge:not([data-vk])', name: 'Player Count' });
 
 const clock = (t: number) => new Date(t).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
 
@@ -89,11 +89,27 @@ function shown(appid: number): Shown | undefined {
 	};
 }
 
+/** The Steam Enhanced theme shows its own player count, unless it sees the Player Count plugin's element: ours says
+ *  that there is one already, so the number is not there twice. */
+let themeCounts = false;
+function oneCount(doc: Document) {
+	const icon = doc.getElementById(ID)?.firstElementChild;
+	if (!icon || doc.getElementById('playercount-badge')) return;
+	themeCounts ||= !!doc.getElementById('se-player-count');
+	if (!themeCounts) return;
+	const mark = doc.createElement('span');
+	mark.id = 'playercount-badge';
+	mark.dataset.vk = '1';
+	mark.style.setProperty('display', 'none', 'important');
+	icon.appendChild(mark);
+}
+
 function tick() {
 	const doc = mainWindowDoc();
 	const appid = doc ? currentAppId() : undefined;
 	// non-Steam games have no player count
 	draw(doc, appid, appid && appid < SHORTCUT_MIN ? shown(appid) : undefined);
+	if (doc && appid) oneCount(doc);
 }
 
 let stops: (() => void)[] = [];

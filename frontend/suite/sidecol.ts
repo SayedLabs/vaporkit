@@ -1,6 +1,6 @@
 // Finds the right-hand column of a Library game page (Friends who play, Achievements, ...), in any Steam language.
 // Shared by every Vaporkit card that sits there.
-import { playSectionClasses } from 'millennium';
+import { findClassModule, playSectionClasses } from 'millennium';
 
 const SIDE_TITLES = /^(friends who play|achievements|notes|screenshots|trading cards|dlc|additional content|workshop|community content|reviews?|your review|controller|ratings & playtime)$/i;
 
@@ -40,6 +40,8 @@ let steamInset = 0;
  *  same distance from both edges is the one you see. Our own cards say nothing about it. */
 function measureInset(column: HTMLElement): number | undefined {
 	const cs = getComputedStyle(column);
+	// the theme lays the panels out itself and gives each its distance
+	if (cs.display === 'contents') return 0;
 	const c = column.getBoundingClientRect();
 	const from = c.left + (parseFloat(cs.paddingLeft) || 0);
 	const to = c.right - (parseFloat(cs.paddingRight) || 0);
@@ -103,6 +105,25 @@ export function keepSidePlace(card: HTMLElement, bottom: boolean) {
 	if (card.nextElementSibling !== before) column.insertBefore(card, before);
 }
 
+/** Steam's own class name of the column, when its code still tells ('' = it doesn't). */
+let steamClass: string | undefined;
+function byClass(doc: Document): HTMLElement | undefined {
+	if (steamClass === undefined) {
+		try {
+			steamClass = String((findClassModule((m: any) => m?.RightColumn && m.LeftColumn && m.ColumnContainer) as any)?.RightColumn ?? '');
+		} catch {
+			steamClass = '';
+		}
+	}
+	if (!/^[\w-]+$/.test(steamClass)) return undefined;
+	for (const e of Array.from(doc.querySelectorAll<HTMLElement>(`.${steamClass}`))) {
+		if (e.getBoundingClientRect().width > 0) return e;
+		// a theme that spreads the panels over the page: the column has no box of its own, its panels do
+		if (getComputedStyle(e).display === 'contents' && e.parentElement?.getBoundingClientRect().width) return e;
+	}
+	return undefined;
+}
+
 /** class of the column found on an earlier visit (same Steam build, same class; works in every language) */
 let columnClass = '';
 
@@ -128,9 +149,10 @@ ${root} .${c.label}{font-size:11px;letter-spacing:0;text-transform:none;white-sp
 /** The right-hand column of the library game page (Friends who play, Achievements, ...). */
 export function sideColumn(doc: Document, selfId: string, byShape: boolean): { column: HTMLElement; inset: number } | undefined {
 	const vw = doc.documentElement.clientWidth;
-	let column: HTMLElement | undefined;
+	// by Steam's own name for it: any language, and wherever a theme puts it
+	let column = byClass(doc);
 	// 0) any language, no measuring of the page: the column found before, or the one another Vaporkit card is in
-	if (columnClass) {
+	if (!column && columnClass) {
 		const c = doc.querySelector(`.${columnClass}`) as HTMLElement | null;
 		const r = c?.getBoundingClientRect();
 		if (c && r && r.width > 0 && r.left > vw * 0.5) column = c;
@@ -149,12 +171,14 @@ export function sideColumn(doc: Document, selfId: string, byShape: boolean): { c
 		return undefined;
 	};
 	// 1) by a panel title Steam shows there (English client)
+	const bar = (playSectionClasses as any)?.PlayBar;
 	const walker = doc.createTreeWalker(doc.body, NodeFilter.SHOW_TEXT);
 	for (let n = column ? null : walker.nextNode(); n && !column; n = walker.nextNode()) {
 		const t = (n.textContent || '').trim();
 		if (t.length > 24 || !SIDE_TITLES.test(t)) continue;
 		const el = n.parentElement;
-		if (!el || el.closest(SIDE_CARDS)) continue;
+		// (the play bar has an "Achievements" too)
+		if (!el || el.closest(SIDE_CARDS) || (bar && el.closest(`.${bar}`))) continue;
 		const r = el.getBoundingClientRect();
 		if (r.width === 0 || r.left < vw * 0.5) continue;
 		column = climb(el);

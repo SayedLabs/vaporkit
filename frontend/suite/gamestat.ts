@@ -50,6 +50,9 @@ export interface StatClasses {
 	value: string;
 }
 
+/** An icon as a CSS picture (as a mask only its shape counts, so the colour is plain black). */
+const iconUrl = (svg: string) => `url("data:image/svg+xml,${encodeURIComponent(svg.replace('<svg ', '<svg xmlns="http://www.w3.org/2000/svg" ').replace(/currentColor/g, '#000'))}")`;
+
 /** Our stats (never copied from: their class may be a copy too). */
 const OURS = new Set(['sld-stat', 'slp-stat']);
 
@@ -105,6 +108,8 @@ export function makeStat(o: { id: string; label: string; icon: string; order: nu
 		el.id = o.id;
 		el.className = k.stat;
 		el.style.order = String(o.order);
+		// the Steam Enhanced theme draws every stat's icon itself, by kind of stat: it gets ours instead of the clock
+		el.style.setProperty('--se-stat-icon', iconUrl(o.icon));
 		el.innerHTML = `<div class="${k.icon}">${o.icon}</div><div class="${k.right}"><span class="${k.label}"></span><span class="${k.value}"></span></div>`;
 		el.lastElementChild!.firstElementChild!.textContent = o.label;
 		const run = () => {

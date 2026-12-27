@@ -2,6 +2,7 @@
 // Read-only: it never registers hooks on Steam's windows.
 import { mine } from '../../../frontend/suite/account';
 import { playSectionClasses } from 'millennium';
+import { followNeighbour } from '../../../frontend/suite/fit';
 import { pagePlayBar } from '../../../frontend/suite/gamestat';
 import { diag, timed } from './diag';
 import { onPulse } from '../../../frontend/suite/pulse';
@@ -181,6 +182,7 @@ function placeVisibly(doc: Document, badge: HTMLElement, playBar: Element) {
 	let anchor: Element | null = playBar;
 	for (let level = 0; anchor && anchor.parentElement && level < 5; level++, anchor = anchor.parentElement) {
 		anchor.insertAdjacentElement('afterend', badge);
+		followNeighbour(badge, anchor);
 		if (isVisible(doc, badge)) {
 			note(`badge visible after level ${level} (${String((anchor as HTMLElement).className).slice(0, 40)})`);
 			return;
@@ -188,6 +190,7 @@ function placeVisibly(doc: Document, badge: HTMLElement, playBar: Element) {
 	}
 	// Last resort: put it before the play bar.
 	playBar.insertAdjacentElement('beforebegin', badge);
+	followNeighbour(badge, playBar);
 	note(`badge not visible after play bar; placed before it (visible=${isVisible(doc, badge)})`);
 }
 
