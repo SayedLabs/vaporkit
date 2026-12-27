@@ -178,7 +178,8 @@ let coverDoc: Document | undefined;
 /** The status to show on one picture, or '' for none. */
 function coverStatus(img: HTMLImageElement): string {
 	const m = COVER_RE.exec(img.getAttribute('src') ?? '');
-	if (!m) return '';
+	// (a theme can use the cover as the page's big header picture too: no mark there)
+	if (!m || /(^|[\s_-])hero/i.test(img.className)) return '';
 	const id = m[1] ?? m[2] ?? m[3];
 	const st = getBacklog()[id]?.s;
 	return st && getSettings().coverStatuses[st as Status] ? st : '';
@@ -187,7 +188,7 @@ function coverStatus(img: HTMLImageElement): string {
 function tagCover(img: HTMLImageElement) {
 	const st = coverStatus(img);
 	const box = img.parentElement;
-	if (st && box && restless(box)) return;
+	if (st && box && restless(box, img.getAttribute('src')!.match(COVER_RE)!.slice(1).join(''))) return;
 	if ((img.dataset.slb ?? '') !== st) {
 		if (st) img.dataset.slb = st;
 		else delete img.dataset.slb;
@@ -195,16 +196,19 @@ function tagCover(img: HTMLImageElement) {
 	if (box && box.tagName === 'DIV') tagBox(box);
 }
 
-/** A box whose mark is put back again and again (another script keeps changing it) is left alone from then on. */
-const marks = new WeakMap<Element, { n: number; at: number }>();
-function restless(box: HTMLElement): boolean {
+/** A box that gets the same game's cover again and again (another script keeps changing it) is left without a mark,
+ *  until a status changes. */
+let marks = new WeakMap<Element, { game: string; n: number; at: number }>();
+const TOO_OFTEN = 20;
+function restless(box: HTMLElement, game: string): boolean {
 	const now = Date.now();
 	const m = marks.get(box);
-	if (!m || now - m.at > 5000) {
-		marks.set(box, { n: (m?.n ?? 0) > 60 ? 61 : 1, at: now });
-		return (m?.n ?? 0) > 60;
+	// (the grid uses a box again for another game while you scroll: that starts from zero)
+	if (!m || m.game !== game || (m.n <= TOO_OFTEN && now - m.at > 60000)) {
+		marks.set(box, { game, n: 1, at: now });
+		return false;
 	}
-	return ++m.n > 60;
+	return ++m.n > TOO_OFTEN;
 }
 
 /** The box shows a mark when one of its own pictures is a marked cover (a blur layer or icon beside it does not count). */
@@ -217,6 +221,7 @@ function tagBox(box: HTMLElement) {
 }
 
 function tagAll(doc: Document) {
+	marks = new WeakMap();
 	doc.querySelectorAll('[data-slb],[data-slbp]').forEach((n) => {
 		delete (n as HTMLElement).dataset.slb;
 		delete (n as HTMLElement).dataset.slbp;
@@ -243,15 +248,25 @@ function watchCovers(doc: Document) {
 	if (coverObs && coverDoc === doc) return;
 	coverObs?.disconnect();
 	coverDoc = doc;
-	// Marked in the next frame, never inside the observer: another script (a theme, a plugin) that answers a mark with
-	// a new picture would otherwise go round with us without Steam ever getting a turn, and Steam would hang.
+	// Marked at once, so a new cover never shows without its mark. But another script (a theme, a plugin) that answers a
+	// mark with a new picture would go round with us without Steam ever getting a turn, and Steam would hang: so only a
+	// few runs, and little time, before the next frame. What comes after that waits for it.
 	let waiting: MutationRecord[] = [];
-	coverObs = new MutationObserver((list) => {
-		if (!waiting.length) doc.defaultView?.requestAnimationFrame(() => mark(waiting.splice(0)));
-		waiting.push(...list);
+	let runs = 0;
+	let since = 0;
+	const observer = new MutationObserver((list) => {
+		if (!runs) {
+			since = Date.now();
+			doc.defaultView?.requestAnimationFrame(() => {
+				runs = 0;
+				if (waiting.length && coverObs === observer) mark(waiting.splice(0));
+			});
+		}
+		if (++runs <= 10 && Date.now() - since < 50) mark(list);
+		else if (waiting.length < 5000) waiting.push(...list); // (more than that only when the window is hidden for long)
 	});
+	coverObs = observer;
 	const mark = (recs: MutationRecord[]) => {
-		if (coverDoc !== doc || !coverObs) return;
 		for (const r of recs) {
 			if (r.type === 'attributes') {
 				if ((r.target as Element).tagName === 'IMG') tagCover(r.target as HTMLImageElement);
@@ -537,14 +552,15 @@ function tick() {
 		gaveUp = false;
 	}
 	if (gaveUp) {
-		// quiet for 30 s, then look again (a slow start can load the header image late)
-		if (Date.now() - gaveUpAt < 30000) return;
+		// quiet for a while, then look again: a slow PC draws the page late (the play bar is found by its class name,
+		// which costs next to nothing; the header image is not)
+		if (Date.now() - gaveUpAt < (s.place === 'underPlay' ? 2000 : 30000)) return;
 		gaveUp = false;
 		missSince = Date.now();
 	}
 	if (mountCtl(doc, appid)) return;
 	if (Date.now() - missSince > 8000) {
-		diag(`app ${appid}: ${s.place === 'underPlay' ? 'play bar' : 'header image'} not found, trying again in 30 s`);
+		diag(`app ${appid}: ${s.place === 'underPlay' ? 'play bar' : 'header image'} not found yet, trying again`);
 		gaveUp = true;
 		gaveUpAt = Date.now();
 	}
