@@ -158,6 +158,11 @@ export const engineActive = (e: Engine) => ready && !readOnly && engineWanted(e)
 export const pausedFeats = () => FEATS.filter((f) => paused.has(f.engine) && isOn(f.key) && !blockedByOld(f.key)).map((f) => ({ f, why: paused.get(f.engine)! }));
 /** The features that are on but wait for another plugin to be turned off. */
 export const waitingFeats = () => (ready && !oldUnknown ? FEATS.filter((f) => isOn(f.key) && blockedByOld(f.key)) : []);
+/** Another plugin that shows the same as a part of ours, without a reason for the feature to wait. */
+export const besides = (id: string): boolean => {
+	const list: unknown = (old as Record<string, unknown>)._beside;
+	return Array.isArray(list) && list.includes(id);
+};
 export const isPaused = (k: FeatKey) => paused.has(FEATS.find((f) => f.key === k)!.engine);
 /** Start what was left out (one feature, or everything). */
 export function resume(e?: Engine) {

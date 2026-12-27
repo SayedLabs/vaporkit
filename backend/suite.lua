@@ -114,6 +114,9 @@ local OLD = {
     tweaks   = { "steam-librarian",                 "steam-librarian",     "" },
 }
 
+-- not ours, and nothing waits for them: plugins that show something a feature shows too (the feature's page says so)
+local BESIDE = { "hltb-for-millennium" }
+
 local function exists(p)
     local ok, v = pcall(fs.exists, p)
     return ok and v == true
@@ -142,6 +145,14 @@ function slOld()
         local data = o[3] ~= "" and exists(fs.join(root, o[3]))
         parts[#parts + 1] = string.format('"%s":{"on":%s,"file":%s,"data":%s}', key, tostring(on), tostring(file), tostring(data))
     end
+    local beside = {}
+    if trusted then
+        for _, id in ipairs(BESIDE) do
+            local okE, v = pcall(millennium.is_plugin_enabled, id)
+            if okE and v == true then beside[#beside + 1] = '"' .. id .. '"' end
+        end
+    end
+    parts[#parts + 1] = '"_beside":[' .. table.concat(beside, ",") .. "]"
     parts[#parts + 1] = '"_trusted":' .. tostring(trusted)
     return "{" .. table.concat(parts, ",") .. "}"
 end

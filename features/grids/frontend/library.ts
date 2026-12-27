@@ -9,6 +9,7 @@ import { applyTheme, DEFAULT_THEME } from '../../price/shared/theme';
 
 const W = window as any;
 const BTN = 'sga-hero-btn';
+const HLTB = 'hltb-for-millennium';
 const MARK = 'sgaDbl';
 
 const CSS = `
@@ -68,6 +69,12 @@ let placedAt = 0;
 function seat(doc: Document, hero: HTMLElement, b: HTMLElement) {
 	b.style.right = `${heroEdge(doc, hero, b.parentElement!, 'right') + 16}px`;
 	b.style.bottom = `${heroEdge(doc, hero, b.parentElement!, 'bottom') + 16}px`;
+	// the plugin "HLTB for Steam" puts its box in the same corner: ours goes above it
+	const other = doc.getElementById(HLTB)?.getBoundingClientRect();
+	b.dataset.over = other?.width ? '1' : '';
+	if (!other?.width) return;
+	const r = b.getBoundingClientRect();
+	if (other.left < r.right && r.left < other.right && other.top < r.bottom + 8 && r.top < other.bottom) b.style.bottom = `${parseFloat(b.style.bottom) + Math.round(r.bottom - other.top) + 8}px`;
 }
 
 function place() {
@@ -84,8 +91,8 @@ function place() {
 	}
 	// already done for this game: nothing to measure
 	if (lastApp === appid && heroEl?.isConnected && (want ? !!old?.isConnected : !old)) {
-		// (the play bar can come a moment later than the picture)
-		if (old && Date.now() - placedAt < 6000) seat(doc, heroEl, old);
+		// (the play bar can come a moment later than the picture, and another plugin's box even later)
+		if (old && (Date.now() - placedAt < 6000 || !!old.dataset.over !== !!doc.getElementById(HLTB)?.offsetWidth)) seat(doc, heroEl, old);
 		return;
 	}
 	const hero = heroContainer(doc, appid);

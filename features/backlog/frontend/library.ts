@@ -431,7 +431,7 @@ function avoidOthers(el: HTMLElement, hero: HTMLElement) {
 		const y = underNames(doc, hero);
 		if (y) off = Math.max(off, Math.round(y - hr.top + 10));
 	}
-	for (const card of Array.from(doc.querySelectorAll<HTMLElement>('#sph-lib-card.lc-hero,#sqn-pill,#sga-hero-btn'))) {
+	for (const card of Array.from(doc.querySelectorAll<HTMLElement>('#sph-lib-card.lc-hero,#sqn-pill,#sga-hero-btn,#hltb-for-millennium'))) {
 		const a = card.getBoundingClientRect();
 		const b = el.getBoundingClientRect();
 		const h = hero.getBoundingClientRect();

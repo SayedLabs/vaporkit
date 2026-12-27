@@ -3,7 +3,7 @@
 import { Component, ReactNode, useEffect, useRef, useState } from 'react';
 import { Engine, FEATS, Feat, FeatKey, GROUPS, iconSvg } from './registry';
 import {
-	blockedByOld, bootOldInfo, flushAll, isOldUnknown, isOn, isReadOnly, settingsWereDamaged, loadEngine, needsRestart, oldInfo, onChange, refreshOld, saveHasFailed, setFeature,
+	besides, blockedByOld, bootOldInfo, flushAll, isOldUnknown, isOn, isReadOnly, settingsWereDamaged, loadEngine, needsRestart, oldInfo, onChange, refreshOld, saveHasFailed, setFeature,
 	isPaused, pausedFeats, resume, setHeader, setLang, setMany, setMillButtons, setUpdates, startError, suiteSettings, welcomed,
 } from './state';
 import { loadPrice, priceLoaded, usePrice } from '../../features/price/frontend/store';
@@ -223,6 +223,12 @@ function Notices({ f }: { f?: Feat }) {
 						? `${f.oldName} (the plugin this feature replaces) is still turned on in Millennium, so this feature waits to avoid showing everything twice. Turn it off in Millennium's Plugins list, then restart Steam.`
 						: `${f.oldName} (the old separate plugin) is still turned on in Millennium, so this feature waits to avoid showing everything twice. Turn the old plugin off in Millennium's Plugins list, then restart Steam.`}
 				</span>
+			</div>,
+		);
+	if (f && f.key === 'ratings' && isOn(f.key) && besides('hltb-for-millennium'))
+		out.push(
+			<div key="hltb" className={`${ID}-note`}>
+				<span className="t">The plugin HLTB for Steam is on too, so HowLongToBeat times show twice on a game's page. Nothing breaks. Turn one of the two off if you want them once.</span>
 			</div>,
 		);
 	if (f && f.key === 'regions' && !isOn('prices'))

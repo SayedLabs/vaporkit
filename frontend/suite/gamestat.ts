@@ -53,6 +53,31 @@ export interface StatClasses {
 /** An icon as a CSS picture (as a mask only its shape counts, so the colour is plain black). */
 const iconUrl = (svg: string) => `url("data:image/svg+xml,${encodeURIComponent(svg.replace('<svg ', '<svg xmlns="http://www.w3.org/2000/svg" ').replace(/currentColor/g, '#000'))}")`;
 
+/** In a narrow window the row wraps, and what no longer fits hangs out of the play bar over what is below it. Ours then
+ *  gives up its icon first, and goes away only when that is not enough. Looked at a few times (Steam's own stats come
+ *  one by one) and again when the bar gets another width. */
+function fitBar(el: HTMLElement) {
+	const bar = el.closest<HTMLElement>(`.${cls()?.PlayBar}`);
+	if (!bar) return;
+	const icon = el.firstElementChild as HTMLElement;
+	const w = String(bar.clientWidth);
+	const same = el.dataset.w === w;
+	const looks = same ? Number(el.dataset.looks) || 0 : 0;
+	if (looks > 6) return;
+	el.dataset.w = w;
+	el.dataset.looks = String(looks + 1);
+	const show = (n: number) => {
+		el.dataset.small = String(n);
+		if (n > 0) icon.style.setProperty('display', 'none', 'important');
+		else icon.style.removeProperty('display');
+		if (n > 1) el.style.setProperty('display', 'none', 'important');
+		else el.style.removeProperty('display');
+	};
+	let n = same ? Number(el.dataset.small) || 0 : 0;
+	if (!same) show(0);
+	while (n < 2 && el.getBoundingClientRect().bottom > bar.getBoundingClientRect().bottom + 2) show(++n);
+}
+
 /** Our stats (never copied from: their class may be a copy too). */
 const OURS = new Set(['sld-stat', 'slp-stat']);
 
@@ -141,8 +166,8 @@ export function makeStat(o: { id: string; label: string; icon: string; order: nu
 			missSince = 0;
 		}
 		const key = `${appid}|${shown.value}|${shown.tip}|${!!shown.click}|${extraKey}`;
-		// nothing changed and still on the page: done (the usual case, no layout reads at all)
-		if (old && old.isConnected && old.dataset.key === key) return;
+		// nothing changed and still on the page: done (the usual case)
+		if (old && old.isConnected && old.dataset.key === key) return fitBar(old);
 		// not found for 8 s on this page (a Steam update renamed its classes?): look only every 30 s from then on
 		if (missSince && Date.now() - missSince > 8000 && Date.now() - missLast < 30000) return;
 		const row = statsRow(doc);
@@ -167,6 +192,10 @@ export function makeStat(o: { id: string; label: string; icon: string; order: nu
 		clickFn = shown.click;
 		el.dataset.key = key;
 		el.dataset.app = String(appid);
-		if (el.parentElement !== row) row.appendChild(el);
+		if (el.parentElement !== row) {
+			row.appendChild(el);
+			delete el.dataset.w;
+		}
+		fitBar(el);
 	};
 }

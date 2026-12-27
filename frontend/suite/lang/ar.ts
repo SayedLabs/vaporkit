@@ -2189,6 +2189,7 @@ const ar: Record<string, string> = {
 	"Start it": "شغّلها",
 	"waiting (see above)": "في الانتظار (انظر الأعلى)",
 	"Steam stopped right after {0} was used, so it is paused.": "توقف Steam مباشرة بعد استخدام {0}، لذلك أُوقفت مؤقتاً.",
+	"The plugin HLTB for Steam is on too, so HowLongToBeat times show twice on a game's page. Nothing breaks. Turn one of the two off if you want them once.": "إضافة HLTB for Steam تعمل أيضاً، لذلك تظهر أوقات HowLongToBeat مرتين في صفحة اللعبة. لا يتعطل شيء. أوقف إحداهما إذا أردت ظهورها مرة واحدة.",
 	"Light · less than 1 MB of memory": "خفيفة · أقل من 1 MB من الذاكرة",
 	"Light · about {0} MB of memory": "خفيفة · نحو {0} MB من الذاكرة",
 	"Medium · less than 1 MB of memory": "متوسطة · أقل من 1 MB من الذاكرة",
