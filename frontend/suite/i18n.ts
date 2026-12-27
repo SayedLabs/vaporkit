@@ -6,6 +6,7 @@
 // what you typed (notes, search boxes) or the names of your games.
 //
 // A new language: copy lang/ar.ts, translate the right side, add it to LANGS.
+import { tooOften } from './often';
 
 export type Lang = 'en' | 'ar';
 export const LANGS: { id: Lang; name: string; rtl?: boolean }[] = [
@@ -209,6 +210,8 @@ function doText(n: Node) {
 	if ((n.parentElement as Element | null)?.closest(SKIP)) return;
 	const out = tr(now);
 	if (out === now) return void texts.delete(n);
+	// (the same English put back again and again by another script)
+	if (last?.en === now && tooOften(n, 20, 5000)) return;
 	texts.set(n, { en: now, out });
 	n.nodeValue = out;
 }
@@ -222,6 +225,7 @@ function doAttr(el: Element, a: string) {
 	if (out === now) return;
 	// (text boxes are left to right, for what is typed in them)
 	if (rtl && a === 'placeholder' && el.tagName === 'INPUT' && ARABIC.test(out)) out = `\u2067${out}\u2069`;
+	if (rec?.[a]?.en === now && tooOften(el, 20, 5000)) return;
 	attrs.set(el, { ...rec, [a]: { en: now, out } });
 	el.setAttribute(a, out);
 }

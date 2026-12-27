@@ -2,6 +2,7 @@
 import { closeMenu, isSubmenu, makeItem, menuApp, menuItems, placeItem, severalSelected } from '../../../frontend/suite/gamemenu';
 import { SHORTCUT_MIN } from '../../../frontend/suite/gamestat';
 import { tr } from '../../../frontend/suite/i18n';
+import { tooOften } from '../../../frontend/suite/often';
 import { mainWindowDoc } from '../../../frontend/suite/pulse';
 import { current, fillUrl, goodUrl } from '../shared/settings';
 import { askRestart } from './askRestart';
@@ -53,7 +54,7 @@ export function tickMenus() {
 	const scan = (el: Element) =>
 		el.querySelectorAll('.contextMenuItem').forEach((i) => {
 			const m = i.parentElement as HTMLElement | null;
-			if (m && !m.dataset[MARK]) addTo(m);
+			if (m && !m.dataset[MARK] && !tooOften(root, 20, 2000)) addTo(m);
 		});
 	observer = new MutationObserver((list) => {
 		if (list.some((m) => Array.from(m.addedNodes).some((n) => n.nodeType === 1 && ((n as Element).matches('.contextMenuItem') || !!(n as Element).querySelector('.contextMenuItem'))))) scan(root);
@@ -76,7 +77,7 @@ function addRestart(popup: any): void {
 		ours?.remove();
 		return;
 	}
-	if (!last || ours) return;
+	if (!last || ours || tooOften(doc, 10, 2000)) return;
 	const it = last.cloneNode(true) as HTMLElement;
 	it.id = RESTART_ID;
 	// the innermost element that holds the text, so Steam's own spacing stays

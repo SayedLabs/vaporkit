@@ -4,6 +4,7 @@
 import { getKeyHint, getSettings } from './core';
 import { heroAppAt } from './library';
 import { Kind, kindInfo } from '../shared/settings';
+import { tooOften } from '../../../frontend/suite/often';
 import { onPulse } from '../../../frontend/suite/pulse';
 import { closeMenu, isSubmenu, makeItem, menuApp, menuItems, placeItem, severalSelected } from '../../../frontend/suite/gamemenu';
 import { notice } from '../../../frontend/suite/notice';
@@ -85,7 +86,7 @@ function addTo(container: HTMLElement) {
 function scan(root: Element) {
 	for (const item of Array.from(root.querySelectorAll('.contextMenuItem'))) {
 		const c = item.parentElement as HTMLElement | null;
-		if (c && !c.dataset[MARK]) addTo(c);
+		if (c && !c.dataset[MARK] && !tooOften(root, 20, 2000)) addTo(c);
 	}
 }
 

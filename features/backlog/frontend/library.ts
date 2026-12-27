@@ -196,19 +196,20 @@ function tagCover(img: HTMLImageElement) {
 	if (box && box.tagName === 'DIV') tagBox(box);
 }
 
-/** A box that gets the same game's cover again and again (another script keeps changing it) is left without a mark,
- *  until a status changes. */
+/** A box that gets the same game's cover again and again (another script keeps changing it) stays without a mark for a
+ *  minute. The same for a game whose cover comes back in new boxes, or in turn with another game's. */
 let marks = new WeakMap<Element, { game: string; n: number; at: number }>();
-const TOO_OFTEN = 20;
+let gameMarks = new Map<string, { n: number; at: number }>();
 function restless(box: HTMLElement, game: string): boolean {
 	const now = Date.now();
 	const m = marks.get(box);
 	// (the grid uses a box again for another game while you scroll: that starts from zero)
-	if (!m || m.game !== game || (m.n <= TOO_OFTEN && now - m.at > 60000)) {
-		marks.set(box, { game, n: 1, at: now });
-		return false;
-	}
-	return ++m.n > TOO_OFTEN;
+	if (!m || m.game !== game || now - m.at > 60000) marks.set(box, { game, n: 1, at: now });
+	else if (++m.n > 20) return true;
+	const g = gameMarks.get(game);
+	if (!g || now - g.at > (g.n > 60 ? 60000 : 10000)) gameMarks.set(game, { n: 1, at: now });
+	else if (++g.n > 60) return true;
+	return false;
 }
 
 /** The box shows a mark when one of its own pictures is a marked cover (a blur layer or icon beside it does not count). */
@@ -222,6 +223,11 @@ function tagBox(box: HTMLElement) {
 
 function tagAll(doc: Document) {
 	marks = new WeakMap();
+	gameMarks = new Map();
+	retag(doc);
+}
+
+function retag(doc: Document) {
 	doc.querySelectorAll('[data-slb],[data-slbp]').forEach((n) => {
 		delete (n as HTMLElement).dataset.slb;
 		delete (n as HTMLElement).dataset.slbp;
@@ -254,16 +260,26 @@ function watchCovers(doc: Document) {
 	let waiting: MutationRecord[] = [];
 	let runs = 0;
 	let since = 0;
+	let lost = false;
 	const observer = new MutationObserver((list) => {
 		if (!runs) {
 			since = Date.now();
 			doc.defaultView?.requestAnimationFrame(() => {
 				runs = 0;
-				if (waiting.length && coverObs === observer) mark(waiting.splice(0));
+				if (coverObs !== observer) return;
+				const late = waiting.splice(0);
+				if (lost) retag(doc);
+				else mark(late);
+				lost = false;
 			});
 		}
 		if (++runs <= 10 && Date.now() - since < 50) mark(list);
-		else if (waiting.length < 5000) waiting.push(...list); // (more than that only when the window is hidden for long)
+		else if (!lost && waiting.length + list.length < 2000) waiting.push(...list);
+		else {
+			// a hidden window gets no frames: keep nothing, look at the whole page once when it is shown again
+			waiting = [];
+			lost = true;
+		}
 	});
 	coverObs = observer;
 	const mark = (recs: MutationRecord[]) => {
@@ -486,6 +502,7 @@ let lastApp = 0;
 let missSince = 0;
 let gaveUp = false;
 let gaveUpAt = 0;
+let missLogged = 0;
 let avoidTick = 0;
 let lastTheme: unknown;
 
@@ -560,7 +577,8 @@ function tick() {
 	}
 	if (mountCtl(doc, appid)) return;
 	if (Date.now() - missSince > 8000) {
-		diag(`app ${appid}: ${s.place === 'underPlay' ? 'play bar' : 'header image'} not found yet, trying again`);
+		if (missLogged !== appid) diag(`app ${appid}: ${s.place === 'underPlay' ? 'play bar' : 'header image'} not found yet, trying again`);
+		missLogged = appid;
 		gaveUp = true;
 		gaveUpAt = Date.now();
 	}
