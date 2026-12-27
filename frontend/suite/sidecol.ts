@@ -119,7 +119,10 @@ function byClass(doc: Document): HTMLElement | undefined {
 	for (const e of Array.from(doc.querySelectorAll<HTMLElement>(`.${steamClass}`))) {
 		if (e.getBoundingClientRect().width > 0) return e;
 		// a theme that spreads the panels over the page: the column has no box of its own, its panels do
-		if (getComputedStyle(e).display === 'contents' && e.parentElement?.getBoundingClientRect().width) return e;
+		// (what it is in can be spread the same way: the first real box around it says whether the page is shown)
+		let box: Element | null = e;
+		while (box && getComputedStyle(box).display === 'contents') box = box.parentElement;
+		if (box !== e && box?.getBoundingClientRect().width) return e;
 	}
 	return undefined;
 }

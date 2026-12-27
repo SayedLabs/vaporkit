@@ -3,7 +3,7 @@
 // They look like Steam's own buttons there (the same classes are borrowed from Steam's button next to them).
 
 import { findClassModule } from 'millennium';
-import { contrast, rgba } from './fit';
+import { contrast } from './fit';
 import { onPulse } from './pulse';
 
 const W = window as any;
@@ -148,11 +148,10 @@ let model: HTMLElement | undefined;
 let compared = 0;
 
 /** Makes sure our buttons are really seen, whatever a theme does to the classes they borrow. */
-function matchLook(doc: Document, row: HTMLElement, box: HTMLElement) {
+function matchLook(doc: Document, box: HTMLElement) {
 	const view = doc.defaultView;
 	const mine = Array.from(box.querySelectorAll<HTMLElement>('.sls-tb'));
 	if (!view || !mine.length) return;
-	const clear = (c: string) => (rgba(c)?.[3] ?? 1) < 0.05;
 	const seen = (e: HTMLElement) => {
 		const r = e.getBoundingClientRect();
 		const hit = r.width > 8 && r.height > 8 && doc.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2);
@@ -169,25 +168,31 @@ function matchLook(doc: Document, row: HTMLElement, box: HTMLElement) {
 		const lost = seen(model) && mine.some((e) => !seen(e) || over(e));
 		for (const e of mine) {
 			if (lost) e.className = 'sls-tb';
-			if (!lost && (clear(m.backgroundColor) || !clear(view.getComputedStyle(e).backgroundColor))) continue;
-			e.style.backgroundColor = m.backgroundColor;
-			e.style.borderRadius = m.borderRadius;
+			// (compared, not trusted: a theme can style Steam's button by a name ours leaves out, or load after ours was drawn)
+			if (model.matches(':hover') || e.matches(':hover')) continue;
+			const c = view.getComputedStyle(e);
+			if (c.backgroundColor !== m.backgroundColor) e.style.backgroundColor = m.backgroundColor;
+			if (c.borderRadius !== m.borderRadius) e.style.borderRadius = m.borderRadius;
 		}
 	}
-	// a full row (the theme gave it a fixed width): everything in it gets a little smaller
-	if (box.dataset.moved && !row.dataset.vkFit && /^row/.test(view.getComputedStyle(row).flexDirection) && row.scrollWidth > row.clientWidth + 1) {
-		row.dataset.vkFit = '1';
-		box.dataset.full = '1';
-	}
 	// an icon in the same tone as its button can't be seen
-	const back = view.getComputedStyle(mine[0]).backgroundColor;
+	const back = mine[0].style.backgroundColor || view.getComputedStyle(mine[0]).backgroundColor;
 	const ink = contrast(view.getComputedStyle(mine[0]).color, back);
-	if (ink !== undefined && ink < 3) {
+	if (box.style.getPropertyValue('--vk-tb') || (ink !== undefined && ink < 3)) {
 		const art = (model?.querySelector('svg path') ?? model?.querySelector('svg'));
 		const s = art && view.getComputedStyle(art);
-		const pick = [s?.color, s?.stroke, s?.fill, '#000', '#fff'].map((c) => (c === '#000' ? 'rgb(0, 0, 0)' : c === '#fff' ? 'rgb(255, 255, 255)' : c)).find((c) => c && (contrast(c, back) ?? 0) >= 3);
-		if (pick) box.style.setProperty('--vk-tb', pick);
+		// Steam's (or the theme's) own icon colour, unless it can't be seen at all; else whichever of black and white shows best
+		const [black, white] = ['rgb(0, 0, 0)', 'rgb(255, 255, 255)'];
+		const plain = (contrast(white, back) ?? 0) >= 2.5 ? white : black;
+		box.style.setProperty('--vk-tb', s && (contrast(s.color, back) ?? 0) >= 2 ? s.color : plain);
 	}
+}
+
+/** A full row (a theme gave it a fixed width, and may move more buttons in later): everything in it gets a little smaller. */
+function shareRow(row: HTMLElement, box: HTMLElement) {
+	if (!box.dataset.moved || row.dataset.vkFit || row.scrollWidth <= row.clientWidth + 1 || !/^row/.test(getComputedStyle(row).flexDirection)) return;
+	row.dataset.vkFit = '1';
+	box.dataset.full = '1';
 }
 
 function place(open: () => void, mill: boolean) {
@@ -205,7 +210,9 @@ function place(open: () => void, mill: boolean) {
 	// a Steam theme can show Millennium's two buttons itself (it marks that with an element with id "sl-mill"); then they are not added twice
 	const showMill = mill && !doc.getElementById('sl-mill');
 	if (box && box.parentElement === controls && (!avatar || box.nextElementSibling === avatar) && box.dataset.mill === String(showMill)) {
-		if (compared < 4 && ++compared) matchLook(doc, controls as HTMLElement, box);
+		// often at first (a theme's styles can come late), then now and then (a theme setting can change them)
+		if (++compared < 12 || compared % 10 === 0) matchLook(doc, box);
+		shareRow(controls as HTMLElement, box);
 		return;
 	}
 	box?.remove();
@@ -241,6 +248,7 @@ function place(open: () => void, mill: boolean) {
 	const at = controls.getBoundingClientRect();
 	const moved = at.top > 60;
 	if (moved) box.dataset.moved = '1';
+	if ((controls as HTMLElement).dataset.vkFit) box.dataset.full = '1'; // (drawn again in a row that was full)
 	box.style.setProperty('--vk-n', String(box.childElementCount));
 	// a theme with bigger (or smaller) buttons
 	if (sampleEl && Math.abs(sampleEl.offsetHeight - 24) > 4 && sampleEl.offsetHeight <= 60 && sampleEl.offsetWidth >= 20 && sampleEl.offsetWidth <= 80) {
@@ -251,7 +259,8 @@ function place(open: () => void, mill: boolean) {
 	else controls.insertBefore(box, moved ? null : controls.firstChild);
 	model = sampleEl;
 	compared = 0;
-	matchLook(doc, controls as HTMLElement, box);
+	matchLook(doc, box);
+	shareRow(controls as HTMLElement, box);
 }
 
 /** Millennium's settings page in the main window (also from the Store, where Navigation.Navigate goes nowhere). */
