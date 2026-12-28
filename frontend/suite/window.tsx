@@ -881,7 +881,8 @@ async function openNow(page: PageId) {
 	const back = doc.createElement('div');
 	back.id = `${ID}-back`;
 	back.addEventListener('mousedown', (e) => {
-		if (e.target === back) closeSuite();
+		// (a click outside an open list only closes the list)
+		if (e.target === back && !doc.querySelector('.vk-menu')) closeSuite();
 	});
 	doc.body.appendChild(back);
 	const onKey = (e: KeyboardEvent) => {
@@ -895,7 +896,7 @@ async function openNow(page: PageId) {
 		// a Steam dropdown or menu open inside the window closes first
 		const t = e.target as HTMLElement | null;
 		if (t && t.closest?.('.DialogMenuPosition, .DialogDropDownMenu, [role=menu]')) return;
-		if (doc.querySelector('.DialogMenuPosition')) return;
+		if (doc.querySelector('.DialogMenuPosition, .vk-menu')) return;
 		// another suite window opened from here (Playtime Insights, All achievements, the artwork picker) is on top:
 		// the key is its own (listeners on the same document all run, stopPropagation does not stop them)
 		if (doc.querySelector('#pti-win-back, #sach-all, #sga-back')) return;

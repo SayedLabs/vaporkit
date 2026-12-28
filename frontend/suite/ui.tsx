@@ -2,9 +2,8 @@
 //
 // The pages used Steam's own rows, switches and buttons before. Those keep Steam's blue whatever colours are
 // chosen, and each page laid them out in its own way. These take the same props, so a page only changes its import.
-import { Dropdown as SteamDropdown } from 'millennium';
 import { tr } from './i18n';
-import { Children, createContext, CSSProperties, isValidElement, ReactNode, useContext, useEffect, useRef, useState } from 'react';
+import { Children, createContext, CSSProperties, isValidElement, ReactNode, useContext, useEffect, useLayoutEffect, useRef, useState } from 'react';
 
 /** Id of the text that names the switch in a row (read out by screen readers). */
 const NameId = createContext<string | undefined>(undefined);
@@ -69,11 +68,136 @@ export const TextField = ({ value, onChange, label, placeholder }: { value: stri
 	<input className="vk-in" type="text" value={value} placeholder={placeholder ?? label} aria-label={label ?? placeholder} spellCheck={false} onChange={onChange} />
 );
 
-export const Dropdown = (p: { rgOptions: any[]; selectedOption: any; onChange: (o: any) => void; disabled?: boolean }) => (
-	<div className="vk-dd">
-		<SteamDropdown {...(p as any)} />
-	</div>
-);
+/** Room kept between an open list and the edge of the window (px). */
+const EDGE = 8;
+
+/**
+ * A choice out of a list. The list is Vaporkit's own: Steam's is drawn outside this window, under it, and has to be
+ * found and lifted by Steam's class names, so on some PCs it opened where nobody could see it.
+ * It is shown as a popover: always on top, never cut off by the page it is in.
+ */
+export const Dropdown = ({ rgOptions, selectedOption, onChange, disabled }: { rgOptions: { data: any; label: ReactNode }[]; selectedOption: any; onChange: (o: any) => void; disabled?: boolean }) => {
+	const name = useContext(NameId);
+	const id = useNameId();
+	const [open, setOpen] = useState(false);
+	const [at, setAt] = useState(0);
+	const btn = useRef<HTMLButtonElement>(null);
+	const list = useRef<HTMLDivElement>(null);
+	const typed = useRef({ text: '', when: 0 });
+	const picked = rgOptions.findIndex((o) => o.data === selectedOption);
+	const shown = open && !disabled && rgOptions.length > 0;
+	const show = () => {
+		setAt(Math.max(0, picked));
+		setOpen(true);
+		btn.current?.focus();
+	};
+	const pick = (i: number) => {
+		setOpen(false);
+		if (rgOptions[i] && i !== picked) onChange(rgOptions[i]);
+	};
+
+	useLayoutEffect(() => {
+		const box = list.current;
+		const b = btn.current;
+		const win = b?.ownerDocument.defaultView;
+		if (!shown || !box || !b || !win) return undefined;
+		try {
+			(box as any).showPopover?.();
+		} catch {}
+		let top = 0;
+		// under its field, or above it where there is more room
+		const place = () => {
+			const r = b.getBoundingClientRect();
+			const below = win.innerHeight - r.bottom - EDGE - 4;
+			const above = r.top - EDGE - 4;
+			const down = below >= Math.min(box.scrollHeight + 2, 320) || below >= above;
+			box.style.left = `${r.left}px`;
+			box.style.width = `${r.width}px`;
+			box.style.maxHeight = `${Math.max(80, Math.min(320, down ? below : above))}px`;
+			box.style.top = down ? `${r.bottom + 4}px` : 'auto';
+			box.style.bottom = down ? 'auto' : `${win.innerHeight - r.top + 4}px`;
+			top = r.top;
+		};
+		place();
+		const since = Date.now();
+		const off = (e: Event) => {
+			if (e.type === 'scroll' && (e.target === box || Math.abs(b.getBoundingClientRect().top - top) < 1)) return;
+			// the page was still rolling when the field was clicked: the list goes along. Scrolled later on: it closes
+			if (e.type === 'scroll' && Date.now() - since < 400) place();
+			else setOpen(false);
+		};
+		win.addEventListener('scroll', off, true);
+		win.addEventListener('resize', off);
+		return () => {
+			win.removeEventListener('scroll', off, true);
+			win.removeEventListener('resize', off);
+		};
+	}, [shown]);
+	useLayoutEffect(() => {
+		if (shown) list.current?.children[at]?.scrollIntoView({ block: 'nearest' });
+	}, [shown, at]);
+
+	const onKey = (e: any) => {
+		const last = rgOptions.length - 1;
+		const step: Record<string, number> = { ArrowDown: at + 1, ArrowUp: at - 1, PageDown: at + 8, PageUp: at - 8, Home: 0, End: last };
+		if (e.key === 'Tab') return void setOpen(false);
+		if (e.ctrlKey || e.metaKey) return;
+		if (e.key === 'Escape') {
+			if (!shown) return;
+			setOpen(false);
+		} else if (e.key === 'Enter' || e.key === ' ') {
+			if (shown) pick(at);
+			else show();
+		} else if (e.key in step) {
+			if (shown) setAt(Math.min(last, Math.max(0, step[e.key])));
+			else show();
+		} else if (shown && e.key.length === 1) {
+			// typing the start of a name goes to it (as it is written on the screen, in any language)
+			const now = Date.now();
+			const t = typed.current;
+			t.text = (now - t.when < 800 ? t.text : '') + e.key.toLowerCase();
+			t.when = now;
+			const i = [...(list.current?.children ?? [])].findIndex((c) => (c.textContent ?? '').trim().toLowerCase().startsWith(t.text));
+			if (i >= 0) setAt(i);
+		} else return;
+		e.preventDefault();
+		e.stopPropagation();
+	};
+
+	return (
+		<div className="vk-dd">
+			<button
+				ref={btn}
+				type="button"
+				className="vk-pick"
+				id={id}
+				role="combobox"
+				aria-haspopup="listbox"
+				aria-expanded={shown}
+				aria-controls={shown ? `${id}-list` : undefined}
+				aria-activedescendant={shown ? `${id}-${at}` : undefined}
+				aria-labelledby={name ? `${name} ${id}` : undefined}
+				disabled={disabled}
+				onClick={() => (shown ? setOpen(false) : show())}
+				onKeyDown={onKey}
+				onBlur={() => setOpen(false)}
+			>
+				<span>{rgOptions[picked]?.label}</span>
+				<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M4 6l4 4 4-4" /></svg>
+			</button>
+			{shown && (
+				// (pressing the mouse in the list must not take the focus from the field: that closes it)
+				<div ref={list} id={`${id}-list`} className="vk-menu" role="listbox" aria-labelledby={name} {...({ popover: 'manual' } as any)} onMouseDown={(e) => e.preventDefault()}>
+					{rgOptions.map((o, i) => (
+						<div key={i} id={`${id}-${i}`} role="option" aria-selected={i === picked} className={i === at ? 'at' : undefined} onMouseMove={() => i !== at && setAt(i)} onClick={() => pick(i)}>
+							{o.label}
+						</div>
+					))}
+				</div>
+			)}
+		</div>
+	);
+};
 
 /**
  * One settings row. A switch or a drop-down on its own always sits at the end of the row, whatever the page asked
@@ -256,7 +380,7 @@ export const UI_CSS = `
 .vk-in{box-sizing:border-box;width:100%;min-width:0;height:34px;margin:0;padding:0 12px;border:1px solid var(--sph-line,rgba(255,255,255,.12));border-radius:max(var(--sph-radius-sm,4px),3px);background:var(--sph-tile,rgba(0,0,0,.25));color:var(--sph-strong,#fff);font:inherit;outline:none}
 .vk-in:hover{border-color:var(--sph-faint,#6b7580)}
 .vk-in:focus{border-color:var(--sph-accent,#1a9fff)}
-.vk-in:focus-visible,.vk-dd .DialogDropDown:focus-visible{outline:2px solid var(--sph-accent,#1a9fff);outline-offset:1px}
+.vk-in:focus-visible,.vk-pick:focus-visible{outline:2px solid var(--sph-accent,#1a9fff);outline-offset:1px}
 .vk-col{display:flex;align-items:center;gap:9px;flex-wrap:wrap}
 .vk-col .now{width:32px;height:32px;box-sizing:border-box;flex:none;border-radius:max(var(--sph-radius-sm,4px),3px);border:1px solid rgba(255,255,255,.4)}
 .vk-col .vk-in{width:110px;direction:ltr}
@@ -274,10 +398,15 @@ export const UI_CSS = `
 .vk-row.end>.vk-c{display:flex;align-items:center;justify-content:flex-end;gap:8px}
 .vk-row.end>.vk-c>div{justify-content:flex-end}
 .vk-dd{min-width:0;width:100%}
-.vk-dd>*{width:100%!important;min-width:0!important;max-width:none!important;margin:0!important}
-.vk-dd .DialogDropDown{box-sizing:border-box!important;width:100%!important;min-width:0!important;height:auto!important;min-height:34px!important;margin:0!important;padding:3px 12px!important;display:flex!important;align-items:center;border:1px solid var(--sph-line,rgba(255,255,255,.12))!important;border-radius:max(var(--sph-radius-sm,4px),3px)!important;background:var(--sph-tile,rgba(0,0,0,.25))!important;color:var(--sph-strong,#fff)!important;font-size:13px!important}
-.vk-dd .DialogDropDown:hover,.vk-dd .DialogDropDown:focus{border-color:var(--sph-accent,#1a9fff)!important}
-.vk-dd .DialogDropDown_CurrentDisplay{flex:1;min-width:0;height:auto!important;display:-webkit-box!important;-webkit-box-orient:vertical;-webkit-line-clamp:3;white-space:normal!important;overflow:hidden;overflow-wrap:anywhere;line-height:1.3!important;color:inherit!important;font-size:13px!important}
+.vk-pick{all:unset;box-sizing:border-box;display:flex;align-items:center;gap:8px;width:100%;min-height:34px;padding:3px 12px;cursor:pointer;border:1px solid var(--sph-line,rgba(255,255,255,.12));border-radius:max(var(--sph-radius-sm,4px),3px);background:var(--sph-tile,rgba(0,0,0,.25));color:var(--sph-strong,#fff);font-size:13px;line-height:1.3}
+.vk-pick:not(:disabled):hover,.vk-pick:focus,.vk-pick[aria-expanded=true]{border-color:var(--sph-accent,#1a9fff)}
+.vk-pick:disabled{opacity:.4;cursor:default}
+.vk-pick span{flex:1;min-width:0;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:3;overflow:hidden;overflow-wrap:anywhere}
+.vk-pick svg{width:14px;height:14px;flex:none;fill:none;stroke:currentColor;stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round;opacity:.7}
+.vk-menu{position:fixed;inset:auto;z-index:20;box-sizing:border-box;margin:0;padding:4px;overflow:auto;overscroll-behavior:contain;-webkit-app-region:no-drag;border:1px solid var(--sph-line,rgba(255,255,255,.14));border-radius:max(var(--sph-radius-sm,4px),3px);background:var(--sph-page,#23262e);box-shadow:0 12px 32px rgba(0,0,0,.6);color:var(--sph-text,#c6d4df);font-size:13px;line-height:1.35}
+.vk-menu>div{padding:7px 10px;border-radius:max(var(--sph-radius-sm,4px),3px);cursor:pointer;overflow-wrap:anywhere}
+.vk-menu>.at{background:var(--sph-hover,rgba(255,255,255,.12));color:var(--sph-strong,#fff)}
+.vk-menu>[aria-selected=true]{color:var(--sph-strong,#fff);box-shadow:inset 0 0 0 1px var(--sph-accent,#1a9fff)}
 .vk-tabs{display:grid;gap:4px;margin:0 0 14px;padding:4px;border-radius:calc(max(var(--sph-radius-sm,4px),3px) + 3px);background:var(--sph-tile,rgba(0,0,0,.25));box-shadow:inset 0 0 0 1px var(--sph-line,rgba(255,255,255,.07))}
 .vk-tabs button{all:unset;box-sizing:border-box;height:32px;line-height:32px;padding:0 8px;border-radius:max(var(--sph-radius-sm,4px),3px);text-align:center;cursor:pointer;color:var(--sph-muted,#8f98a0);font-size:13px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;transition:background .12s,color .12s}
 .vk-tabs button:hover{color:var(--sph-strong,#fff);background:var(--sph-fill,rgba(255,255,255,.06))}
