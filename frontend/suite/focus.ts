@@ -19,7 +19,8 @@ export function letGo(root: HTMLElement | undefined | null) {
 	if (!inside && at && at.matches('input, textarea, [contenteditable]')) return;
 	const sel = doc.getSelection();
 	// text marked somewhere else on the page stays marked
-	const ours = !!sel?.rangeCount && (sel.isCollapsed || root!.contains(sel.anchorNode));
+	// (after Steam removed `root`, the browser says there is no range, and still needs to be told to let go)
+	const ours = !!sel && (!sel.rangeCount || sel.isCollapsed || root!.contains(sel.anchorNode));
 	const quiet = (e: Event) => e.stopImmediatePropagation();
 	QUIET.forEach((t) => view.addEventListener(t, quiet, true));
 	try {
