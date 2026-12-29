@@ -78,10 +78,11 @@ function fitBar(el: HTMLElement) {
 		else el.style.removeProperty('display');
 	};
 	const barEnd = () => bar.getBoundingClientRect().bottom;
-	/** a theme can let the bar grow with what is in it (Steam's keeps its height): ours must not add a row to it */
+	/** a theme can let the bar grow with what is in it (Steam's keeps its height): ours must not add a row to it, nor
+	 *  push one of Steam's stats to a new one */
 	const addsRow = () => {
-		const first = Array.from(el.parentElement!.children).find((k) => k !== el && !OURS.has(k.id) && k.getBoundingClientRect().height > 0);
-		if (!first || el.getBoundingClientRect().top < first.getBoundingClientRect().bottom - 2) return false;
+		const others = Array.from(el.parentElement!.children).some((k) => k !== el && !OURS.has(k.id) && k.getBoundingClientRect().height > 0);
+		if (!others || el.style.display === 'none') return false;
 		const end = barEnd();
 		el.style.setProperty('display', 'none', 'important');
 		const without = barEnd();

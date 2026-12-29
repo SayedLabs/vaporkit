@@ -203,11 +203,12 @@ function wire(root: HTMLElement, appid: number, closable: boolean, onClose?: () 
 		sync();
 	};
 	watchPress(doc);
-	/** The formatted note is lower than the text box, so what is under the panel moves up. When a mouse button is held on
+	/** The formatted note is lower than the text box, so what is under it moves up. When a mouse button is held on
 	 *  it, that waits for the release: otherwise the button is let go over something else and the click is lost. */
 	const afterPress = (f: () => void) => {
 		const held = heldOn.get(doc);
-		if (!held || root.contains(held)) return f();
+		// (a tab opens formatted when it has text, so the change comes before its click; nothing moves up there)
+		if (!held || (root.contains(held) && (held as Element).closest?.('.qn-tab'))) return f();
 		const ends = ['mouseup', 'pointercancel', 'dragend', 'blur'];
 		const win = doc.defaultView!;
 		const go = () => {
