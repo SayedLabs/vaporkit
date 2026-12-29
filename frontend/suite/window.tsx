@@ -8,6 +8,7 @@ import {
 } from './state';
 import { loadPrice, priceLoaded, usePrice } from '../../features/price/frontend/store';
 import { applyTheme } from '../../features/price/shared/theme';
+import { letGo } from './focus';
 import { onPulse, onWebPage } from './pulse';
 import { LANGS, tr } from './i18n';
 import { liftMenus } from './menulayer';
@@ -913,6 +914,7 @@ async function openNow(page: PageId) {
 	cleanup = () => {
 		doc.removeEventListener('keydown', onKey, true);
 		noMenus();
+		letGo(back);
 	};
 	watchWebView();
 	try {

@@ -3,7 +3,25 @@ const held: HTMLElement[] = [];
 /** Something opened over the window (another window of ours, a Steam menu or question) keeps Tab for itself. */
 const OVER = '[role=dialog],[role=menu],[role=listbox],.contextMenu,.ModalPosition,.DialogMenuPosition,#sls-win';
 
-/** Tab goes round inside `root` (a full-size window over Steam): what is behind it can't be used while it is open. Returns the function that stops it. */
+const QUIET = ['blur', 'focusout', 'change'];
+/** Call before `root` is removed: takes the text cursor out of its fields. When a field is removed with the cursor in it,
+ *  Steam's browser keeps working out where that cursor is, in every frame, and the page needs twice the processor time.
+ *  No event is sent (removing a field sends none either), so a half-typed value is not saved by closing. */
+export function letGo(root: HTMLElement | undefined | null) {
+	const doc = root?.ownerDocument;
+	const at = doc?.activeElement as HTMLElement | null | undefined;
+	const view = doc?.defaultView;
+	if (!view || !at || at === doc.body || !root!.contains(at)) return;
+	const quiet = (e: Event) => e.stopImmediatePropagation();
+	QUIET.forEach((t) => view.addEventListener(t, quiet, true));
+	try {
+		at.blur();
+	} finally {
+		QUIET.forEach((t) => view.removeEventListener(t, quiet, true));
+	}
+}
+
+/** Tab goes round inside `root` (a full-size window over Steam): what is behind it can't be used while it is open. Returns the function that stops it: call it before the window is removed. */
 export function trapTab(root: HTMLElement): () => void {
 	const doc = root.ownerDocument;
 	held.push(root);
@@ -25,5 +43,6 @@ export function trapTab(root: HTMLElement): () => void {
 		doc.removeEventListener('keydown', onKey, true);
 		const i = held.indexOf(root);
 		if (i >= 0) held.splice(i, 1);
+		letGo(root);
 	};
 }

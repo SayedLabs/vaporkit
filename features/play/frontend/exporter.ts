@@ -1,4 +1,5 @@
 // Export: CSV / JSON files saved by the backend in <account folder>/exports, or copied to the clipboard.
+import { letGo } from '../../../frontend/suite/focus';
 import { getSettings } from '../shared/settings';
 import { ExportGame, ExportInput, daysTable, exportName, gamesTable, sessionsTable, toCSV, toJSON } from '../shared/export';
 import { counts, getHistory, loadHistory, totalPlayed } from './tracker';
@@ -83,6 +84,7 @@ export async function copyText(doc: Document, text: string): Promise<boolean> {
 		doc.body.appendChild(ta);
 		ta.select();
 		const ok = doc.execCommand('copy');
+		letGo(ta);
 		ta.remove();
 		return ok;
 	} catch {

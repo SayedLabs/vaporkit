@@ -2,6 +2,7 @@
 // Read-only on Steam's UI: it only adds one element (and a style tag) and never hooks Steam's windows.
 // A cheap 1-second check notices when you open another game; nothing else runs in the background.
 import { btnCss } from '../../../frontend/suite/btn';
+import { letGo } from '../../../frontend/suite/focus';
 import { heroContainer, heroEdge, putOnHero } from '../../../frontend/suite/hero';
 import { applyTheme, Theme } from '../shared/theme';
 import { onPulse } from '../../../frontend/suite/pulse';
@@ -455,6 +456,7 @@ function wire(root: HTMLElement, appid: number, closable: boolean, onClose?: () 
 				try {
 					ok = doc.execCommand('copy');
 				} catch {}
+				letGo(tmp);
 				tmp.remove();
 			} else {
 				const [s0, s1] = [a.selectionStart, a.selectionEnd];
@@ -500,6 +502,7 @@ function closePop() {
 		pop.ownerDocument.removeEventListener('wheel', away, true);
 	}
 	away = undefined;
+	letGo(pop);
 	pop?.remove();
 	pop = undefined;
 	if (el?.id === PILL) {
@@ -511,6 +514,7 @@ function closePop() {
 
 function cleanup() {
 	closePop();
+	letGo(el);
 	el?.remove();
 	el = undefined;
 	api = undefined;
