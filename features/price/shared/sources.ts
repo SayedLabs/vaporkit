@@ -76,13 +76,14 @@ const money = (d: any): Money | undefined =>
 	d && Number.isFinite(amount(d.price)) ? { price: amount(d.price), regular: amount(d.regular ?? d.price), cut: Number(d.cut) || 0 } : undefined;
 const currencyOf = (d: any): string | undefined => d?.price?.currency;
 
-export async function cached<T>(name: string, maxAge: number, load: () => Promise<T>, force = false): Promise<T> {
+/** `keep` says no to an answer that is good to show now but not to save (a part of it could not be loaded). */
+export async function cached<T>(name: string, maxAge: number, load: () => Promise<T>, force = false, keep: (v: T) => boolean = () => true): Promise<T> {
 	if (!force) {
 		const hit = asObject<T>(await be.cacheGet(name, maxAge).catch(() => ''));
 		if (hit) return hit;
 	}
 	const v = await load();
-	be.cacheSet(name, JSON.stringify(v)).catch(() => {});
+	if (keep(v)) be.cacheSet(name, JSON.stringify(v)).catch(() => {});
 	return v;
 }
 

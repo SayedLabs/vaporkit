@@ -166,6 +166,8 @@ const GiftTable = ({ rows, personLabel, onSavePerson, onSaveNote }: { rows: Gift
 const GiftHistoryPage = () => {
 	const [data, setData] = useState<GiftData>();
 	const [error, setError] = useState<string>();
+	/** a change that was not saved (shown in its own words; `error` is only for a history that can't be read) */
+	const [saveError, setSaveError] = useState<string>();
 	const lastUpdated = useRef(0);
 
 	const refresh = useCallback(() => {
@@ -205,11 +207,8 @@ const GiftHistoryPage = () => {
 	}, [refresh]);
 
 	const clear = async () => {
-		try {
-			await mine(() => backend.clearGiftSources());
-		} catch (e) {
-			setError(String(e));
-		}
+		const ok = (await mine(() => backend.clearGiftSources()).catch(() => false)) === true;
+		setSaveError(ok ? undefined : 'Could not clear the gift lists.');
 		refresh();
 		refreshGifts(true);
 	};
@@ -227,18 +226,21 @@ const GiftHistoryPage = () => {
 		const ok = (await backend.setGiftDebug(on).catch(() => false)) === true;
 		if (!ok) {
 			setDebugOn(!on);
-			setError("Couldn't save that setting.");
-		} else if (on) saveDiagnostics();
+			setSaveError("Couldn't save that setting.");
+			return;
+		}
+		setSaveError(undefined);
+		if (on) saveDiagnostics();
 	};
 
 	const savePerson = async (g: GiftRow, name: string) => {
 		try {
 			await saveTyped('manual', (d) => saveManualSender(d.manual, g, name));
 		} catch (e) {
-			// nothing was written: don't reload (the reload would clear this message)
-			setError(said(e));
+			setSaveError(said(e));
 			return;
 		}
+		setSaveError(undefined);
 		refresh();
 		refreshGifts(true);
 	};
@@ -250,9 +252,10 @@ const GiftHistoryPage = () => {
 				if ((await mine(() => backend.saveGiftSource('notes', JSON.stringify(withNote(d.notes, g, text))))) !== true) throw new Error('Could not save the note');
 			});
 		} catch (e) {
-			setError(said(e));
+			setSaveError(said(e));
 			return;
 		}
+		setSaveError(undefined);
 		refresh();
 	};
 
@@ -289,6 +292,7 @@ const GiftHistoryPage = () => {
 				</div>
 			))}
 			{error && <div style={{ color: 'var(--sph-bad,#ff7b7b)', padding: 8 }}>Your gift history could not be read. Close this window, open it again and retry.</div>}
+			{saveError && <div style={{ color: 'var(--sph-bad,#ff7b7b)', padding: 8 }}>{saveError}</div>}
 			{!scan.running && scan.error && <div style={{ color: 'var(--sph-mid,#ffb86b)', padding: 8, overflowWrap: 'anywhere' }}>Scan problem: {shortError(scan.error)}</div>}
 
 			<Section title={`Gifts I received (${received.length})`} />

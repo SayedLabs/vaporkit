@@ -2007,6 +2007,8 @@ const ar: Record<string, string> = {
 	"Bundles": "الباندلات",
 	"· ends {0}": "· ينتهي {0}",
 	"Best deal outside Steam only.": "أفضل عرض خارج Steam فقط.",
+	"Best deal outside Steam only. The full list did not load. Press Refresh to try again.": "أفضل عرض خارج Steam فقط. لم تُحمَّل القائمة الكاملة. اضغط تحديث للمحاولة مرة أخرى.",
+	"Could not clear the gift lists.": "تعذر مسح قوائم الهدايا.",
 	"Best deal outside Steam only. Add an IsThereAnyDeal API key in Vaporkit settings → Price History to see every store.": "أفضل عرض خارج Steam فقط. أضف مفتاح IsThereAnyDeal API من إعدادات Vaporkit ← سجل السعر لترى كل المتاجر.",
 	"≈ converted with daily exchange rates.": "≈ محوّلة بأسعار صرف يومية.",
 	"Target price": "السعر المستهدف",

@@ -45,6 +45,8 @@ export interface Offers {
 	country: string;
 	/** true = every shop (ITAD key); false = only the best deal outside Steam */
 	full: boolean;
+	/** the every-shop list was asked for (there is a key) but did not load */
+	missed?: boolean;
 	offers: Offer[];
 	bundles: BundleOffer[];
 }
@@ -166,18 +168,22 @@ export async function loadOffers(appid: number, country: string, cacheHours: num
 			const now = Date.now();
 			const a = parseAugmented(as, `app/${appid}`, now);
 			let all: Offer[] | undefined;
+			let missed = false;
 			if (hasKey && a.gameId) {
 				const r = await itad('/games/prices/v3', `country=${encodeURIComponent(country)}&vouchers=true`, [a.gameId], 0).catch(() => undefined);
 				if (r !== undefined) all = parseItadPrices(r);
+				else missed = true;
 			}
 			return {
 				at: now,
 				country,
 				full: all !== undefined,
+				...(missed ? { missed } : {}),
 				offers: sortOffers([...(all ?? []), ...(a.best ? [a.best] : [])]),
 				bundles: a.bundles,
 			};
 		},
 		force,
+		(o) => !o.missed,
 	);
 }

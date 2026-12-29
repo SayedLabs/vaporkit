@@ -193,8 +193,9 @@ const TargetList = ({ setMsg }: { setMsg: (m: string) => void }) => {
 	if (!list) return null;
 	const ids = Object.keys(list).sort((a, b) => (list[a].name ?? a).localeCompare(list[b].name ?? b));
 	const save = async (id: string) => {
-		const v = Number(String(edit[id] ?? '').replace(',', '.'));
-		if (!Number.isFinite(v) || v < 0) return setMsg('Enter a price, for example 20 or 19.99.');
+		const typed = String(edit[id] ?? '').trim();
+		const v = Number(typed.replace(',', '.'));
+		if (!typed || !Number.isFinite(v) || v < 0) return setMsg('Enter a price, for example 20 or 19.99.');
 		try {
 			// the target keeps the currency it was set in
 			setList(await setTarget(Number(id), { ...list[id], price: v }));

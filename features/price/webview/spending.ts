@@ -1,5 +1,6 @@
 // Adds up the Steam purchase history (store.steampowered.com/account/history), page by page.
 // Same-origin requests with the store's own login. English page so the row types can be read.
+import { decimalsOf, parseAmount } from '../../play/shared/util';
 
 export interface CurrencySpend {
 	currency: string;
@@ -25,21 +26,15 @@ export const spentOf = (c: CurrencySpend) => c.purchases + c.gifts + c.ingame - 
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 const clean = (s: string | null | undefined) => (s ?? '').replace(/\s+/g, ' ').trim();
 
-/** "SR 229.00", "$9.99", "9,99€", "₺1.234,56", "-SR 1.00" -> { cur, v } */
+/** "SR 229.00", "$9.99", "9,99€", "₺1.234,56", "-SR 1.00", "2.900 KD" -> { cur, v } */
 export function parseMoney(text: string): { cur: string; v: number } | undefined {
 	const t = clean(text);
 	const m = t.match(/\d[\d.,\s]*/);
 	if (!m) return undefined;
-	let num = m[0].replace(/\s/g, '');
-	num = num.replace(/[.,]$/, '');
-	const dec = num.match(/[.,](\d{1,2})$/);
-	let v: number;
-	if (dec) {
-		const whole = num.slice(0, num.length - dec[0].length).replace(/[.,]/g, '');
-		v = Number(`${whole}.${dec[1]}`);
-	} else v = Number(num.replace(/[.,]/g, ''));
-	if (!Number.isFinite(v)) return undefined;
 	const cur = (t.slice(0, m.index) + ' ' + t.slice((m.index ?? 0) + m[0].length)).replace(/[+\-−\s]/g, '').slice(0, 6) || '¤';
+	// the currency says how many decimals to expect (three for Kuwaiti dinar and the like)
+	const v = parseAmount(m[0], decimalsOf(cur));
+	if (v === undefined) return undefined;
 	return { cur, v };
 }
 

@@ -274,9 +274,11 @@ function storesHtml(ctx: Ctx): string {
 	}
 	const notes: string[] = [];
 	// one note about the missing key per box: when the box's own note (render) is shown, this one only says what is listed
-	if (!st.data.full) notes.push(needsKeyNote(ctx) ? 'Best deal outside Steam only.' : 'Best deal outside Steam only. Add an IsThereAnyDeal API key in Vaporkit settings → Price History to see every store.');
+	if (st.data.missed) notes.push('Best deal outside Steam only. The full list did not load. Press Refresh to try again.');
+	else if (!st.data.full) notes.push(ctx.hasKey || needsKeyNote(ctx) ? 'Best deal outside Steam only.' : 'Best deal outside Steam only. Add an IsThereAnyDeal API key in Vaporkit settings → Price History to see every store.');
 	if (offers.converted || bundles.converted) notes.push('≈ converted with daily exchange rates.');
-	if (notes.length) h += `<div class="sph-note" style="margin-top:4px">${esc(notes.join(' '))}</div>`;
+	// each in its own box: the translation knows them one by one, not run together
+	if (notes.length) h += `<div class="sph-note" style="margin-top:4px">${notes.map((n) => `<span>${esc(n)}</span>`).join(' ')}</div>`;
 	return h;
 }
 

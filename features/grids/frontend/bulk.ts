@@ -107,8 +107,8 @@ export async function autoArtwork(
 	if (!kinds.length) return { run: 0, changed: 0, failed: 0, error: 'Pick what to change first: SteamGrid Artwork → Whole collections → What to change.' };
 	let kept: Kind[] = [];
 	if (opts.keepCustom) {
-		await customKinds();
-		if (!customReadOk()) await customKinds(true);
+		// read again: a picture set with Steam's own menu since the last read is not known yet
+		await customKinds(true);
 		// not knowing which pictures are the user's own is no reason to replace them
 		if (!customReadOk()) return { run: 0, changed: 0, failed: 0, error: "Couldn't read Steam's artwork folder, so nothing was changed." };
 		kept = kinds.filter((k) => hasCustom(appid, k));
