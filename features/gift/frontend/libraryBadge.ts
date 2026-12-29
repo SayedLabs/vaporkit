@@ -3,7 +3,7 @@
 import { mine } from '../../../frontend/suite/account';
 import { playSectionClasses } from 'millennium';
 import { followNeighbour } from '../../../frontend/suite/fit';
-import { pagePlayBar } from '../../../frontend/suite/gamestat';
+import { pagePlayBar, steamName } from '../../../frontend/suite/gamestat';
 import { diag, timed } from './diag';
 import { onPulse } from '../../../frontend/suite/pulse';
 import { asObject, buildGameIndex, giftDate, GiftRow, mergeGifts } from '../shared/gifts';
@@ -129,7 +129,7 @@ function update() {
 		existing?.remove();
 		return note('not on a game page');
 	}
-	const name: string | undefined = (window as any).appStore?.GetAppOverviewByAppID?.(appId)?.display_name;
+	const name: string | undefined = steamName((window as any).appStore?.GetAppOverviewByAppID?.(appId));
 	const gift = name ? findGift(name) : undefined;
 	if (!gift) {
 		existing?.remove();

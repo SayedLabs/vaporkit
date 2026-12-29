@@ -8,6 +8,10 @@ const W = window as any;
 /** App ids from here up are non-Steam games (shortcuts). */
 export const SHORTCUT_MIN = 2147483648;
 
+/** The name a game has on Steam. The Game Renamer plugin writes your own name over display_name and keeps Steam's here:
+ *  purchases, gifts and SteamGridDB only know Steam's. */
+export const steamName = (overview: any): string | undefined => overview?.__gr_originalName || overview?.display_name || undefined;
+
 /** The app of the Library page that is open, if any. */
 export function currentAppId(): number | undefined {
 	const path: string | undefined = W.MainWindowBrowserManager?.m_lastLocation?.pathname;

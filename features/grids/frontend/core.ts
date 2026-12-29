@@ -1,6 +1,7 @@
 // SteamGrid Artwork: settings, history, SteamGridDB calls and putting a picture on a game.
 // Everything that talks to the backend or to Steam lives here; the windows only show it.
 import { ALL_KINDS, Change, DEFAULTS, HISTORY_HARD_MAX, HISTORY_MAX, isKind, Kind, kindInfo, Motion, normalize, Settings, Tag } from '../shared/settings';
+import { steamName } from '../../../frontend/suite/gamestat';
 import { mainWindowDoc } from '../../../frontend/suite/pulse';
 import { isOffline } from '../../../frontend/suite/online';
 
@@ -285,12 +286,14 @@ export async function findGame(appid: number): Promise<Game | null> {
 		}
 	}
 	if (!g) {
-		const name = appName(appid);
-		const list = name.startsWith('App ') ? [] : await searchGames(name);
 		// only take a name result when it really is that name (no guessing a different game)
-		const clean = (s: string) => s.toLowerCase().replace(/[^\p{L}\p{N}]+/gu, '');
-		const want = clean(name);
-		g = (want && list.find((x) => clean(x.name) === want)) || null;
+		const clean = (t: string) => t.toLowerCase().replace(/[^\p{L}\p{N}]+/gu, '');
+		// a game you renamed (Game Renamer): by your name, then by Steam's
+		for (const name of new Set([appName(appid), steamName(W.appStore?.GetAppOverviewByAppID?.(appid)) ?? ''])) {
+			const want = clean(name);
+			if (g || !want || name.startsWith('App ')) continue;
+			g = (await searchGames(name)).find((x) => clean(x.name) === want) ?? null;
+		}
 	}
 	auto.set(appid, g);
 	return g;

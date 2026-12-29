@@ -2,6 +2,7 @@
 // Order: the price you typed > the price from your purchase history > the Steam store price.
 // Store prices come from Steam's public price API, 100 games per request, kept for a week.
 import { getSettings, Settings } from '../shared/settings';
+import { steamName } from '../../../frontend/suite/gamestat';
 import { clientDirect } from '../../price/shared/net';
 import { asObj, decimalsOf, normName, parseAmount } from '../shared/util';
 import { ensureAccount, readJson, writeJson } from '../shared/store';
@@ -356,7 +357,7 @@ async function applyPurchasesNow(): Promise<{ games: number; purchases: number; 
 		for (const a of W.appStore?.allApps ?? []) {
 			const id = Number(a?.appid);
 			if (!id || id > 0x7fffffff) continue;
-			const n = normName(a.display_name ?? a.sort_as ?? '');
+			const n = normName(steamName(a) ?? a.sort_as ?? '');
 			if (n.length >= 2 && !byName.has(n)) byName.set(n, id);
 		}
 	} catch {}

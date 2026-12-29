@@ -1,6 +1,7 @@
 // Background scan: reads the Steam account pages through the Lua backend
 // (using the user's existing Steam login cookies), without opening any page.
 import { mine } from '../../../frontend/suite/account';
+import { steamName } from '../../../frontend/suite/gamestat';
 import { isOffline, OFFLINE } from '../../../frontend/suite/online';
 import { ChromeDevToolsProtocol } from 'millennium';
 import {
@@ -271,7 +272,7 @@ async function scanNotifications(ctx: Ctx): Promise<GiftRow[] | null> {
 		const sid = findSteamId(body);
 		const person = sid ? await profileName(ctx, sid) : undefined;
 		const appid = Number(body?.appid ?? body?.app_id ?? body?.appids?.[0]) || undefined;
-		const appName = appid ? (window as any).appStore?.GetAppOverviewByAppID?.(appid)?.display_name : undefined;
+		const appName = appid ? steamName((window as any).appStore?.GetAppOverviewByAppID?.(appid)) : undefined;
 		const game: string = body?.title ?? body?.name ?? body?.game_name ?? body?.item_name ?? appName ?? '';
 		const ts = Number(n.timestamp) ? Number(n.timestamp) * 1000 : undefined;
 		rows.push({
