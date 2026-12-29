@@ -593,11 +593,12 @@ async function renderTable(root: HTMLElement) {
 	if (!box || !lastSum) return render(root);
 	const q = root.querySelector('[data-q]') as HTMLInputElement | null;
 	const hadFocus = !!q && root.ownerDocument.activeElement === q;
+	const [from, to] = [q?.selectionStart ?? 0, q?.selectionEnd ?? 0];
 	box.innerHTML = table(lastSum, state!, s);
 	if (hadFocus) {
 		const nq = box.querySelector('[data-q]') as HTMLInputElement | null;
 		nq?.focus();
-		nq?.setSelectionRange(nq.value.length, nq.value.length);
+		nq?.setSelectionRange(from, to); // where it was: you may be typing in the middle of the name
 	}
 	focusEditor(root);
 }

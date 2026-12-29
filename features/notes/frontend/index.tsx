@@ -124,9 +124,10 @@ const NotesList = ({ s, setMsg }: { s: Settings; setMsg: (m: string) => void }) 
 								<DialogButton
 									style={{ ...rowBtn, color: 'var(--sph-bad,#ff7b7b)' }}
 									onClick={() => {
-										deleteNote(n.appid).catch(() => {});
 										setConfirm(undefined);
-										setMsg(`Deleted the notes for ${n.name}.`);
+										deleteNote(n.appid)
+											.catch(() => false)
+											.then((ok) => setMsg(ok ? `Deleted the notes for ${n.name}.` : "Couldn't keep a copy of the notes first, so nothing was deleted. Try again in a moment."));
 									}}
 								>
 									Sure?

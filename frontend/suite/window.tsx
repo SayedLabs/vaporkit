@@ -869,7 +869,8 @@ async function openNow(page: PageId) {
 	}
 	closeSuite();
 	// always start from what's on disk (a store page may have changed something)
-	await loadPrice(true).catch(() => undefined);
+	// (not for long: while the backend waits for a slow site, the window must still open; the page follows when the answer comes)
+	await Promise.race([loadPrice(true).catch(() => undefined), new Promise((r) => setTimeout(r, 1500))]);
 	// the check for older plugins failed at start: opening the window asks again right away
 	if (isOldUnknown()) refreshOld().catch(() => undefined);
 	if (!doc.getElementById(`${ID}-css`)) {

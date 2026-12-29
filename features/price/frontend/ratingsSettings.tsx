@@ -16,6 +16,8 @@ const asObj = (v: unknown) => {
 	return v;
 };
 
+const UNREAD = "Your Ratings settings couldn't be read just now, so changes here aren't saved. Open this page again in a moment.";
+
 const ItemList = ({ s, set }: { s: { items: Settings['items'] }; set: (n: any) => void }) => (
 	<OrderList items={s.items} onChange={(items) => set({ ...s, items })} name={(it) => ITEMS.find((x) => x.id === it.id)!.label} />
 );
@@ -34,11 +36,12 @@ export const RatingsSettings = () => {
 			.then((raw: unknown) => {
 				const obj = asObj(raw);
 				readable.current = raw === '' || (!!obj && typeof obj === 'object');
-				if (!readable.current) setMsg("Your Ratings settings couldn't be read just now, so changes here aren't saved. Open this page again in a moment.");
+				if (!readable.current) setMsg(UNREAD);
 				setS(normalizeSettings(obj));
 			})
 			.catch(() => {
 				readable.current = false;
+				setMsg(UNREAD);
 				setS(normalizeSettings(undefined));
 			});
 	}, []);
@@ -131,7 +134,7 @@ export const RatingsSettings = () => {
 
 			<Field label="Maintenance" description="Load the ratings again, or put these settings back to how they came." childrenLayout="below">
 				<div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
-					<DialogButton style={{ width: 'auto' }} onClick={() => backend.clearRatingsCache().then(() => { clearRatingsMemory(); setMsg('Cache cleared.'); })}>
+					<DialogButton style={{ width: 'auto' }} onClick={() => backend.clearRatingsCache().then(() => { clearRatingsMemory(); setMsg('Cache cleared.'); }, () => setMsg("Couldn't clear the cache. Try again in a moment."))}>
 						Clear cached ratings
 					</DialogButton>
 					<ConfirmButton style={{ width: 'auto' }} onClick={() => update(DEFAULT_SETTINGS)}>

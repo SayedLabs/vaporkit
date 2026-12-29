@@ -175,12 +175,14 @@ export function setLastTab(appid: number, tab: TabId) {
 	}
 }
 
-export async function deleteNote(appid: number) {
-	if (!loadOk) return;
+/** False when the copy that is kept of every deleted note could not be made: then nothing is deleted. */
+export async function deleteNote(appid: number): Promise<boolean> {
+	if (!loadOk) return false;
 	await flush();
-	await mine(() => backend.notesBackup()).catch(() => {});
+	if ((await mine(() => backend.notesBackup()).catch(() => false)) !== true) return false;
 	delete data.games[String(appid)];
 	scheduleSave('menu', 0);
+	return true;
 }
 
 function scheduleSave(src: Source, ms = 700) {

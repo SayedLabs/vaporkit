@@ -120,7 +120,7 @@ const PricesSettings = ({ s, update, setMsg }: PageProps) => {
 
 			<Field label="Maintenance" description="Load the prices again, or put these settings back to how they came." childrenLayout="below">
 				<div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
-					<DialogButton style={{ width: 'auto' }} onClick={() => backend.clearPriceCache().then(() => setMsg('Cache cleared.'))}>
+					<DialogButton style={{ width: 'auto' }} onClick={() => backend.clearPriceCache().then(() => setMsg('Cache cleared.'), () => setMsg("Couldn't clear the cache. Try again in a moment."))}>
 						Clear cached prices
 					</DialogButton>
 					<ConfirmButton
@@ -160,10 +160,10 @@ const StatsSettings = ({ setMsg }: PageProps) => (
 			childrenLayout="below"
 		>
 			<div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
-				<DialogButton style={{ width: 'auto' }} onClick={() => saveLibrarySnapshot().finally(() => openInSteam(statsUrl))}>
+				<DialogButton style={{ width: 'auto' }} onClick={() => saveLibrarySnapshot().catch(() => 0).then(() => openInSteam(statsUrl))}>
 					Open account stats
 				</DialogButton>
-				<DialogButton style={{ width: 'auto' }} onClick={() => saveLibrarySnapshot().then((n) => setMsg(n ? `Library data updated (${n} games).` : 'Could not read the library.'))}>
+				<DialogButton style={{ width: 'auto' }} onClick={() => saveLibrarySnapshot().then((n) => setMsg(n ? `Library data updated (${n} games).` : 'Could not read the library.'), () => setMsg("Couldn't save the library data. Try again in a moment."))}>
 					Refresh library data
 				</DialogButton>
 			</div>
