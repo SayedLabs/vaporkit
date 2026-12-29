@@ -684,10 +684,21 @@ export async function openInsights(range?: Range, addFor?: number) {
 			return true;
 		}
 	};
+	// while a mouse button is held in the window nothing is redrawn (for 3 s at most): leaving a price field saves it, and
+	// a redraw between press and release would swap the button under the mouse, so its click would be lost
+	let heldSince = 0;
+	const letUp = () => void (heldSince = 0);
+	back.addEventListener('mousedown', () => void (heldSince = Date.now()), true);
+	const ends = ['mouseup', 'dragend', 'blur'];
+	const view = doc.defaultView;
+	const onEnd = (e: Event) => (e.type !== 'blur' || e.target === view) && letUp();
+	ends.forEach((n) => view?.addEventListener(n, onEnd, true));
+	cleanupFns.push(() => ends.forEach((n) => view?.removeEventListener(n, onEnd, true)));
 	const draw = (table: boolean, rest: boolean, delay = 0) => {
 		want = { table: want.table || table, rest: want.rest || rest };
 		clearTimeout(pending);
 		pending = setTimeout(() => {
+			if (Date.now() - heldSince < 3000 && root.isConnected) return draw(false, false, 40);
 			const w = want;
 			want = { table: false, rest: false };
 			if (!root.isConnected) return;

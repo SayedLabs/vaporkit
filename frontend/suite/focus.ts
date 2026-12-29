@@ -6,16 +6,25 @@ const OVER = '[role=dialog],[role=menu],[role=listbox],.contextMenu,.ModalPositi
 const QUIET = ['blur', 'focusout', 'change'];
 /** Call before `root` is removed: takes the text cursor out of its fields. When a field is removed with the cursor in it,
  *  Steam's browser keeps working out where that cursor is, in every frame, and the page needs twice the processor time.
+ *  Leaving the field is not enough: the (empty) selection that stays in it has to go too.
+ *  Also works when Steam removed `root` first: what is left of the cursor is then on the page itself.
  *  No event is sent (removing a field sends none either), so a half-typed value is not saved by closing. */
 export function letGo(root: HTMLElement | undefined | null) {
 	const doc = root?.ownerDocument;
-	const at = doc?.activeElement as HTMLElement | null | undefined;
 	const view = doc?.defaultView;
-	if (!view || !at || at === doc.body || !root!.contains(at)) return;
+	if (!doc || !view) return;
+	const at = doc.activeElement as HTMLElement | null;
+	const inside = !!at && at !== doc.body && root!.contains(at);
+	// something else has the cursor now: hands off
+	if (!inside && at && at.matches('input, textarea, [contenteditable]')) return;
+	const sel = doc.getSelection();
+	// text marked somewhere else on the page stays marked
+	const ours = !!sel?.rangeCount && (sel.isCollapsed || root!.contains(sel.anchorNode));
 	const quiet = (e: Event) => e.stopImmediatePropagation();
 	QUIET.forEach((t) => view.addEventListener(t, quiet, true));
 	try {
-		at.blur();
+		if (inside) at!.blur();
+		if (inside || ours) sel?.removeAllRanges();
 	} finally {
 		QUIET.forEach((t) => view.removeEventListener(t, quiet, true));
 	}
