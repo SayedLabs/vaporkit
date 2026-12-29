@@ -220,9 +220,12 @@ end
 --- Delete every cached rating.
 ---@return boolean
 function clearRatingsCache()
-    pcall(fs.remove_all, cache_dir())
-    logger:info("Game Ratings & HLTB cache cleared")
-    return true
+    local dir = cache_dir()
+    pcall(fs.remove_all, dir)
+    -- a file held open stays: only say "cleared" when nothing is left
+    if not fs.exists(dir) then return true end
+    local ok, list = pcall(fs.list, dir)
+    return ok and type(list) == "table" and #list == 0
 end
 
 return M

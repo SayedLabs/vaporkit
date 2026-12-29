@@ -38,6 +38,8 @@ let dirty = false;
 let failures = 0;
 /** games that had notes in the last loaded or saved file (only those need a copy when cleared) */
 let savedKeys = new Set<string>();
+/** saved games whose last text was cleared: a copy is kept before the file without them is written */
+const cleared = new Set<string>();
 /** bumped on every change, so lists can skip work when nothing changed */
 export let version = 0;
 /** where the last change came from: the Library panel, or somewhere else (the menu) */
@@ -158,11 +160,8 @@ export function setText(appid: number, tab: TabId, text: string) {
 	data.games[key] = n;
 	if (!hasText(n)) {
 		delete data.games[key];
-		// a saved game's last text was cleared: keep a copy first (same as Delete in the menu)
-		if (savedKeys.has(key)) {
-			savedKeys.delete(key);
-			saving = saving.then(() => mine(() => backend.notesBackup())).then(() => {}, () => {});
-		}
+		// a saved game's last text was cleared: the next save keeps a copy first (same as Delete in the menu)
+		if (savedKeys.has(key)) cleared.add(key);
 	}
 	scheduleSave('panel');
 }
@@ -181,6 +180,7 @@ export async function deleteNote(appid: number): Promise<boolean> {
 	await flush();
 	if ((await mine(() => backend.notesBackup()).catch(() => false)) !== true) return false;
 	delete data.games[String(appid)];
+	cleared.delete(String(appid));
 	scheduleSave('menu', 0);
 	return true;
 }
@@ -204,7 +204,8 @@ export function flush(): Promise<void> {
 	if (!dirty || !loadOk) return saving;
 	dirty = false;
 	firstPending = 0;
-	const json = JSON.stringify(data);
+	let json = JSON.stringify(data);
+	const gone = [...cleared];
 	const keys = Object.keys(data.games);
 	if (new TextEncoder().encode(json).length > MAX_FILE) {
 		dirty = true;
@@ -213,12 +214,27 @@ export function flush(): Promise<void> {
 		return saving;
 	}
 	saving = saving
-		.then(() => mine(() => backend.notesSet(json)))
-		.then((ok: unknown) => {
-			if (ok === false) throw new Error('refused');
-			failures = 0;
+		.then(async () => {
+			let copied = true;
+			if (gone.length && (await mine(() => backend.notesBackup()).catch(() => false)) !== true) {
+				// no copy: what was cleared stays in the file, everything else is saved, and it is tried again
+				copied = false;
+				const old = asObject<NotesFile>(await readFile())?.games;
+				if (!old) throw new Error('unreadable');
+				const all = JSON.parse(json) as NotesFile;
+				for (const k of gone)
+					if (!all.games[k] && old[k]) {
+						all.games[k] = old[k];
+						keys.push(k);
+					}
+				json = JSON.stringify(all);
+			}
+			if ((await mine(() => backend.notesSet(json))) === false) throw new Error('refused');
 			savedKeys = new Set(keys);
 			savedSinceLoad = true;
+			if (!copied) throw new Error('no copy');
+			gone.forEach((k) => cleared.delete(k));
+			failures = 0;
 			saveState = dirty ? 'pending' : 'saved';
 		})
 		.catch(() => {

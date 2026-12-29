@@ -173,19 +173,53 @@ function notesSet(text)
     return done
 end
 
+local KEPT = 5
+local function kept(i) return path("notes.before-delete-" .. i .. ".json") end
+local function aside(i) return path("notes.before-delete-" .. i .. ".tmp") end
+local function move(from, to)
+    local ok, done = pcall(fs.rename, from, to)
+    return (ok and done) and true or false
+end
+--- copies that were moved aside go back to their own name (also after Steam was closed half-way)
+local function put_back()
+    for i = 1, KEPT do
+        if fs.exists(aside(i)) and not fs.exists(kept(i)) then move(aside(i), kept(i)) end
+    end
+end
+
 ---@ffi
 --- Before deleting a game's notes: keep a copy. The last 5 are kept (notes.before-delete-1.json is the newest).
+--- The oldest one only goes when the new one is certain: a try that fails (a file held open) leaves all of them as they were.
 ---@return boolean
 function notesBackup()
     if not home() then return false end
     if not fs.exists(path("notes.json")) then return true end
-    pcall(fs.remove, path("notes.before-delete-5.json"))
-    for i = 4, 1, -1 do
-        local from = path("notes.before-delete-" .. i .. ".json")
-        if fs.exists(from) then pcall(fs.rename, from, path("notes.before-delete-" .. (i + 1) .. ".json")) end
+    put_back()
+    -- the newest copy already holds exactly this (a delete that is tried again): don't push an older one out
+    local now = read("notes.json")
+    if now and now ~= "" and read("notes.before-delete-1.json") == now then return true end
+    now = nil
+    local new = path("notes.before-delete.tmp")
+    pcall(fs.remove, new)
+    local okc, copied = pcall(fs.copy, path("notes.json"), new)
+    if not (okc and copied) then return false end
+    for i = 1, KEPT do
+        if fs.exists(kept(i)) and not move(kept(i), aside(i)) then
+            put_back()
+            pcall(fs.remove, new)
+            return false
+        end
     end
-    local okc, copied = pcall(fs.copy, path("notes.json"), path("notes.before-delete-1.json"))
-    return (okc and copied) and true or false
+    if not move(new, kept(1)) then
+        put_back()
+        pcall(fs.remove, new)
+        return false
+    end
+    for i = 1, KEPT - 1 do
+        if fs.exists(aside(i)) then move(aside(i), kept(i + 1)) end
+    end
+    pcall(fs.remove, aside(KEPT))
+    return true
 end
 
 ---@ffi

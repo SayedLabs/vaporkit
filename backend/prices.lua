@@ -380,17 +380,23 @@ function getSteamId()
     return first ~= "" and ("id:" .. first) or ""
 end
 
+---@return boolean
 function M.clear_cache()
-    pcall(fs.remove_all, cache_dir())
+    local dir = cache_dir()
+    pcall(fs.remove_all, dir)
+    -- a file held open stays: only say "cleared" when nothing is left
+    if not fs.exists(dir) then return true end
+    local ok, list = pcall(fs.list, dir)
+    return ok and type(list) == "table" and #list == 0
 end
 
 ---@ffi
 --- Delete every cached price.
 ---@return boolean
 function clearPriceCache()
-    M.clear_cache()
-    logger:info("Steam Price History cache cleared")
-    return true
+    local done = M.clear_cache()
+    logger:info(done and "Steam Price History cache cleared" or "Steam Price History cache could not be cleared")
+    return done
 end
 
 return M

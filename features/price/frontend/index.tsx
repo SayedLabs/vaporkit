@@ -120,7 +120,7 @@ const PricesSettings = ({ s, update, setMsg }: PageProps) => {
 
 			<Field label="Maintenance" description="Load the prices again, or put these settings back to how they came." childrenLayout="below">
 				<div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
-					<DialogButton style={{ width: 'auto' }} onClick={() => backend.clearPriceCache().then(() => setMsg('Cache cleared.'), () => setMsg("Couldn't clear the cache. Try again in a moment."))}>
+					<DialogButton style={{ width: 'auto' }} onClick={() => backend.clearPriceCache().then((ok: unknown) => setMsg(ok === false ? "Couldn't clear the cache. Try again in a moment." : 'Cache cleared.'), () => setMsg("Couldn't clear the cache. Try again in a moment."))}>
 						Clear cached prices
 					</DialogButton>
 					<ConfirmButton

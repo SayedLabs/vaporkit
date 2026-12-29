@@ -134,7 +134,7 @@ export const RatingsSettings = () => {
 
 			<Field label="Maintenance" description="Load the ratings again, or put these settings back to how they came." childrenLayout="below">
 				<div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
-					<DialogButton style={{ width: 'auto' }} onClick={() => backend.clearRatingsCache().then(() => { clearRatingsMemory(); setMsg('Cache cleared.'); }, () => setMsg("Couldn't clear the cache. Try again in a moment."))}>
+					<DialogButton style={{ width: 'auto' }} onClick={() => backend.clearRatingsCache().then((ok: unknown) => { clearRatingsMemory(); setMsg(ok === false ? "Couldn't clear the cache. Try again in a moment." : 'Cache cleared.'); }, () => setMsg("Couldn't clear the cache. Try again in a moment."))}>
 						Clear cached ratings
 					</DialogButton>
 					<ConfirmButton style={{ width: 'auto' }} onClick={() => update(DEFAULT_SETTINGS)}>
