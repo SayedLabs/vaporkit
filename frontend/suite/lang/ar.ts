@@ -1782,6 +1782,7 @@ const ar: Record<string, string> = {
 	"Completionist": "إكمال كل شيء",
 	"Ratings & playtime": "التقييمات ووقت اللعب",
 	"How long to beat": "كم تستغرق",
+	"There are no ratings for non-Steam games.": "لا توجد تقييمات للألعاب من خارج Steam.",
 	"No ratings found for this game.": "لم تُوجد تقييمات لهذه اللعبة.",
 	"settings not read yet, will retry": "لم تُقرأ الإعدادات بعد، تُعاد المحاولة",
 	"Your Ratings settings couldn't be read just now, so changes here aren't saved. Open this page again in a moment.": "تعذرت قراءة إعدادات التقييمات الآن، فلا تُحفظ التغييرات هنا. افتح الصفحة مجدداً بعد لحظات.",

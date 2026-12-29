@@ -250,7 +250,7 @@ async function saveMine(appid: number, v: number | undefined) {
 	if (ok !== true) throw new Error("couldn't save the score");
 }
 
-function render(d: RatingsData | undefined, mine: number | undefined, s: LibSettings, kind: Spot['kind'], done = false) {
+function render(d: RatingsData | undefined, mine: number | undefined, s: LibSettings, kind: Spot['kind'], done = false, shortcut = false) {
 	const on = new Set(s.items.filter((i) => i.on).map((i) => i.id));
 	const scores: string[] = [];
 	const item = (v: string, k: string, color?: string, url?: string, cls = '') => {
@@ -294,7 +294,7 @@ function render(d: RatingsData | undefined, mine: number | undefined, s: LibSett
 					times.map((t) => `<div class="lc-row"><span>${esc(t[2])}</span><div><i style="width:${Math.max(4, (t[1]! / max) * 100).toFixed(1)}%;background:${t[3]}"></i></div><b>${esc(time(t[1], s.exactTimes))}</b></div>`).join('') +
 					`</div>`
 				: '') +
-			(!found && !times.length && !loading ? `<div style="color:var(--sph-muted);font-size:12px;text-align:center${scores.length ? ';margin-top:10px' : ''}">${d && (d.errors?.length ?? 0) < 3 ? 'No ratings found for this game.' : "Couldn't load the ratings right now."}</div>` : '') +
+			(!found && !times.length && !loading ? `<div style="color:var(--sph-muted);font-size:12px;text-align:center${scores.length ? ';margin-top:10px' : ''}">${shortcut ? 'There are no ratings for non-Steam games.' : d && (d.errors?.length ?? 0) < 3 ? 'No ratings found for this game.' : "Couldn't load the ratings right now."}</div>` : '') +
 			`</div>`
 		);
 	}
@@ -492,9 +492,11 @@ async function update(s: LibSettings, cacheHours = 24) {
 		let scored = false;
 		let data: RatingsData | undefined;
 		let done = false;
+		// a non-Steam shortcut has no store page: nothing to ask the sources for (your own score still works)
+		const shortcut = appid > 0x7fffffff;
 		const draw = () => {
 			if (!card.isConnected) return;
-			const html = render(data, mine, s, kind, done);
+			const html = render(data, mine, s, kind, done, shortcut);
 			card.innerHTML = html;
 			// nothing to show (no scores found and "Your score" off): no empty frame on the page
 			card.classList.toggle('lc-none', !html);
@@ -575,8 +577,7 @@ async function update(s: LibSettings, cacheHours = 24) {
 		// load in the background so the pulse isn't held up while slow sources answer (late answers are checked)
 		void (async () => {
 			try {
-				// a non-Steam shortcut has no store page: nothing to ask the sources for (your own score still works)
-				if (appid <= 0x7fffffff)
+				if (!shortcut)
 					data = await loadRatings(appid, cacheHours, false, (part) => {
 						data = part;
 						if (current === appid) draw();
@@ -586,7 +587,7 @@ async function update(s: LibSettings, cacheHours = 24) {
 			}
 			done = true;
 			if (current !== appid) return;
-			cardFailed = appid <= 0x7fffffff && !(data && !data.errors?.length);
+			cardFailed = !shortcut && !(data && !data.errors?.length);
 			draw();
 		})();
 	} finally {
