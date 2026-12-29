@@ -77,9 +77,20 @@ function fitBar(el: HTMLElement) {
 		if (n > 1) el.style.setProperty('display', 'none', 'important');
 		else el.style.removeProperty('display');
 	};
+	const barEnd = () => bar.getBoundingClientRect().bottom;
+	/** a theme can let the bar grow with what is in it (Steam's keeps its height): ours must not add a row to it */
+	const addsRow = () => {
+		const first = Array.from(el.parentElement!.children).find((k) => k !== el && !OURS.has(k.id) && k.getBoundingClientRect().height > 0);
+		if (!first || el.getBoundingClientRect().top < first.getBoundingClientRect().bottom - 2) return false;
+		const end = barEnd();
+		el.style.setProperty('display', 'none', 'important');
+		const without = barEnd();
+		el.style.removeProperty('display');
+		return end > without + 8;
+	};
 	let n = same ? Number(el.dataset.small) || 0 : 0;
 	if (!same) show(0);
-	while (n < 2 && el.getBoundingClientRect().bottom > bar.getBoundingClientRect().bottom + 2) show(++n);
+	while (n < 2 && (el.getBoundingClientRect().bottom > barEnd() + 2 || addsRow())) show(++n);
 }
 
 /** Our stats (never copied from: their class may be a copy too). */

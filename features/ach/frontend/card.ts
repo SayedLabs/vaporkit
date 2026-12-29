@@ -397,12 +397,16 @@ async function tick() {
 	g = await getGameAch(appid);
 	// the user may have moved to another game meanwhile
 	if (my !== token || currentAppId() !== appid || myLayout !== layoutGen) return;
-	if (g === null) {
+	// right after its start Steam can say "none" for a game that has some: believed at once only when Steam's own count
+	// says so too, and never when that count is above 0
+	const count = knownTotal(appid);
+	const doubt = g === undefined && count !== 0 && (!!count || retry.app !== appid || retry.n < 2);
+	if (g === null || doubt) {
 		// Steam didn't answer: try again after 5 s, 15 s, 60 s, then wait until the page is opened again
 		const n = retry.app === appid ? retry.n + 1 : 1;
 		const wait = [5000, 15000, 60000][n - 1];
 		retry = { app: appid, n, at: wait ? Date.now() + wait : Infinity };
-		diag('card', `app ${appid}: no answer from Steam (${n})`);
+		diag('card', `app ${appid}: ${doubt ? `an empty list, Steam's count is ${count ?? 'not known'}` : 'no answer from Steam'} (${n})`);
 		cleanup(doc);
 		return;
 	}

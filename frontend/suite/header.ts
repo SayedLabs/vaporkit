@@ -147,6 +147,10 @@ function findAvatar(controls: Element): HTMLElement | null {
 /** Steam's button ours are modelled on, and how often the look was compared since (a theme's styles can come late). */
 let model: HTMLElement | undefined;
 let compared = 0;
+/** What the last comparison saw: while that stays the same there is nothing to do. */
+let sawLook = '';
+
+const PAINT = ['backgroundColor', 'borderRadius'] as const;
 
 /** Makes sure our buttons are really seen, whatever a theme does to the classes they borrow. */
 function matchLook(doc: Document, box: HTMLElement) {
@@ -158,6 +162,21 @@ function matchLook(doc: Document, box: HTMLElement) {
 		const hit = r.width > 8 && r.height > 8 && doc.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2);
 		return !!hit && (e.contains(hit) || hit.contains(e));
 	};
+	const hovered = (e?: HTMLElement) => !!e?.isConnected && e.matches(':hover');
+	const art = model?.isConnected ? (model.querySelector('svg path') ?? model.querySelector('svg')) : null;
+	/** everything the look depends on, only read: with a theme that has many ":has()" rules each style written and read
+	 *  back costs some 40 ms, and this runs again and again */
+	const looks = () => {
+		const m = model?.isConnected ? view.getComputedStyle(model) : undefined;
+		return JSON.stringify([
+			m && [m.backgroundColor, m.backgroundImage, m.borderRadius, art && view.getComputedStyle(art).color, seen(model!)],
+			mine.map((e) => {
+				const c = view.getComputedStyle(e);
+				return [e.className, c.backgroundColor, c.backgroundImage, c.borderRadius, c.color, seen(e)];
+			}),
+		]);
+	};
+	if (sawLook && (hovered(model) || mine.some(hovered) || looks() === sawLook)) return;
 	if (model?.isConnected) {
 		const m = view.getComputedStyle(model);
 		const mr = model.getBoundingClientRect();
@@ -167,37 +186,44 @@ function matchLook(doc: Document, box: HTMLElement) {
 		};
 		// hidden, or on top of Steam's button: those classes mean something else in this theme, so only their look is taken
 		const lost = seen(model) && mine.some((e) => !seen(e) || over(e));
-		for (const e of mine) {
-			if (lost) e.className = 'sls-tb';
-			// (compared, not trusted: a theme can style Steam's button by a name ours leaves out, or load after ours was drawn)
-			if (model.matches(':hover') || e.matches(':hover')) continue;
+		// (compared, not trusted: a theme can style Steam's button by a name ours leaves out, or load after ours was drawn)
+		const fix = hovered(model) ? [] : mine.filter((e) => !hovered(e));
+		const want = PAINT.map((k) => m[k]);
+		// all written, then all read, then all written: Steam's styles are worked out twice, not for every button
+		if (lost) for (const e of mine) e.className = 'sls-tb';
+		for (const e of fix) {
 			// first without what was copied before: when the classes do it by themselves again, hovering works again too
 			e.style.transition = 'none';
-			e.style.backgroundColor = '';
-			e.style.borderRadius = '';
-			const c = view.getComputedStyle(e);
-			if (c.backgroundColor !== m.backgroundColor) e.style.backgroundColor = m.backgroundColor;
-			if (c.borderRadius !== m.borderRadius) e.style.borderRadius = m.borderRadius;
-			void c.backgroundColor;
-			e.toggleAttribute('data-copied', !!e.style.backgroundColor); // (its own hover colour can't show then)
-			e.style.transition = '';
+			for (const k of PAINT) e.style[k] = '';
 		}
+		const own = fix.map((e) => PAINT.map((k) => view.getComputedStyle(e)[k]));
+		fix.forEach((e, i) => {
+			PAINT.forEach((k, j) => {
+				if (own[i][j] !== want[j]) e.style[k] = want[j];
+			});
+			e.toggleAttribute('data-copied', !!e.style.backgroundColor); // (its own hover colour can't show then)
+		});
+		if (fix.length) void view.getComputedStyle(fix[0]).backgroundColor;
+		for (const e of fix) e.style.transition = '';
 	}
 	// an icon in the same tone as its button can't be seen
 	const back = mine[0].style.backgroundColor || view.getComputedStyle(mine[0]).backgroundColor;
 	const ink = contrast(view.getComputedStyle(mine[0]).color, back);
 	if (box.style.getPropertyValue('--vk-tb') || (ink !== undefined && ink < 3)) {
-		const art = (model?.querySelector('svg path') ?? model?.querySelector('svg'));
 		const s = art && view.getComputedStyle(art);
 		// Steam's (or the theme's) own icon colour, unless it can't be seen at all; else whichever of black and white shows best
 		const [black, white] = ['rgb(0, 0, 0)', 'rgb(255, 255, 255)'];
 		const plain = (contrast(white, back) ?? 0) >= 2.5 ? white : black;
 		// (a see-through button says nothing about contrast: then the neighbour's colour is right as it is)
 		const known = contrast(white, back) !== undefined;
-		if (s && (contrast(s.color, back) ?? 9) >= 2) box.style.setProperty('--vk-tb', s.color);
+		// a picture or gradient behind Steam's icon that ours doesn't have: its colour is made for that, not for the bar
+		const painted = !known && !!model?.isConnected && view.getComputedStyle(model).backgroundImage !== view.getComputedStyle(mine[0]).backgroundImage;
+		if (painted) box.style.removeProperty('--vk-tb');
+		else if (s && (contrast(s.color, back) ?? 9) >= 2) box.style.setProperty('--vk-tb', s.color);
 		else if (known) box.style.setProperty('--vk-tb', plain);
 		else box.style.removeProperty('--vk-tb');
 	}
+	sawLook = looks();
 }
 
 /** A full row (a theme gave it a fixed width, and may move more buttons in later): everything in it gets a little smaller. */
@@ -279,6 +305,7 @@ function place(open: () => void, mill: boolean) {
 	else controls.insertBefore(box, moved ? null : controls.firstChild);
 	model = sampleEl;
 	compared = 0;
+	sawLook = '';
 	matchLook(doc, box);
 	shareRow(controls as HTMLElement, box);
 }

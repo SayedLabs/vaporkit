@@ -143,6 +143,17 @@ const STATUS: Record<string, [string, boolean]> = {
 	saved: ['Saved', false],
 };
 
+/** What the mouse button is held down on, per window (":active" says nothing in windows Steam makes without a doctype). */
+const heldOn = new WeakMap<Document, Node>();
+const watched = new WeakSet<Document>();
+function watchPress(doc: Document) {
+	const win = doc.defaultView;
+	if (!win || watched.has(doc)) return;
+	watched.add(doc);
+	win.addEventListener('mousedown', (e) => heldOn.set(doc, e.target as Node), true);
+	for (const k of ['mouseup', 'pointercancel', 'dragend']) win.addEventListener(k, () => heldOn.delete(doc), true);
+}
+
 /** Wire up an editor root (side panel or pop-up). */
 function wire(root: HTMLElement, appid: number, closable: boolean, onClose?: () => void) {
 	const doc = root.ownerDocument;
@@ -190,6 +201,26 @@ function wire(root: HTMLElement, appid: number, closable: boolean, onClose?: () 
 		if (!editing) return;
 		editing = false;
 		sync();
+	};
+	watchPress(doc);
+	/** The formatted note is lower than the text box, so what is under the panel moves up. When a mouse button is held on
+	 *  it, that waits for the release: otherwise the button is let go over something else and the click is lost. */
+	const afterPress = (f: () => void) => {
+		const held = heldOn.get(doc);
+		if (!held || root.contains(held)) return f();
+		const ends = ['mouseup', 'pointercancel', 'dragend', 'blur'];
+		const win = doc.defaultView!;
+		const go = () => {
+			ends.forEach((k) => win.removeEventListener(k, end, true));
+			win.clearTimeout(late);
+			f();
+		};
+		const end = (e: Event) => {
+			if (e.type === 'blur' && e.target !== win) return;
+			win.setTimeout(go, 0); // after the click
+		};
+		ends.forEach((k) => win.addEventListener(k, end, true));
+		const late = win.setTimeout(go, 5000);
 	};
 	/** apply a toolbar button: only plain Markdown text is added, through the normal undo stack */
 	const tool = (id: string) => {
@@ -342,7 +373,9 @@ function wire(root: HTMLElement, appid: number, closable: boolean, onClose?: () 
 		setTimeout(() => {
 			if (root.isConnected) {
 				focusState.on = root.contains(doc.activeElement);
-				if (doc.activeElement !== ta()) leave(); // done editing: show it formatted again
+				afterPress(() => {
+					if (doc.activeElement !== ta()) leave(); // done editing: show it formatted again
+				});
 			} else focusState.lostAt = Date.now();
 		}, 0);
 	});

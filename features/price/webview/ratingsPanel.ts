@@ -116,6 +116,32 @@ export function startSideJoin(card: HTMLElement, log: (msg: string) => void = ()
 		}
 		return out;
 	};
+	/** where the card stands when there are two columns */
+	const home = { parent: card.parentElement, next: card.nextSibling };
+	/** a theme can put Steam's two columns under each other: the sidebar then ends up far from the price box */
+	const stacked = (price: HTMLElement) => {
+		const l = (price.closest('.leftcol') ?? document.querySelector('.leftcol.game_description_column'))?.getBoundingClientRect();
+		const r = home.parent?.getBoundingClientRect();
+		if (!l || !r || l.width < 50 || r.width < 50) return false;
+		return Math.min(l.right, r.right) - Math.max(l.left, r.left) > Math.min(l.width, r.width) / 2;
+	};
+	/** under each other: both in one panel, like the "one panel" setting. Side by side again: back where it was. */
+	const oneColumn = (price: HTMLElement): boolean => {
+		const wrap = document.getElementById('sph-joined');
+		if (stacked(price)) {
+			if (card.parentElement !== wrap || !wrap) {
+				clear(price);
+				const spot = joinSpot(false);
+				spot?.parent.insertBefore(card, spot.before);
+			}
+			return true;
+		}
+		if (wrap && home.parent && card.parentElement === wrap) {
+			home.parent.insertBefore(card, home.next?.parentNode === home.parent ? home.next : home.parent.firstChild);
+			wrap.replaceWith(price);
+		}
+		return false;
+	};
 	const sync = () => {
 		if (!card.isConnected) return;
 		const price = document.getElementById('sph-price-box');
@@ -130,6 +156,7 @@ export function startSideJoin(card: HTMLElement, log: (msg: string) => void = ()
 			moved = true;
 			watch(price);
 		}
+		if (oneColumn(price)) return say('one column: joined under the price box');
 		clear(price);
 		price.classList.add('sph-side');
 		card.classList.add('grh-side');

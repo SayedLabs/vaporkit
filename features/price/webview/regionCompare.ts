@@ -28,7 +28,7 @@ ${B} .sph-rg-loc,${B} .sph-rg-conv{white-space:nowrap;overflow:hidden;text-overf
 ${B} .sph-rg-loc{display:flex;justify-content:flex-end;align-items:center;min-width:0;color:var(--sph-text)}
 ${B} .sph-rg-loc .sph-rg-p{overflow:hidden;text-overflow:ellipsis}
 ${B} .sph-na .sph-rg-loc,${B} .sph-wait .sph-rg-loc{color:inherit}
-${B} .sph-rg-loc .sph-cut{flex:none;background:var(--sph-deal-bg);color:var(--sph-deal);font-size:10px;padding:0 4px;margin-inline-start:5px;border-radius:var(--sph-radius-sm)}
+${B} .sph-rg-loc .sph-cut{flex:none;background:var(--sph-deal-bg);color:var(--sph-deal);font-size:10px;padding:0 4px;margin-inline-start:5px!important;border-radius:var(--sph-radius-sm)}
 ${B} .sph-rg-conv{text-align:start;color:var(--sph-strong)}
 ${B} .sph-rg-ap{display:inline-block;width:1.1em;color:var(--sph-muted)}
 ${B} .sph-rg-diff{text-align:end;white-space:nowrap}
