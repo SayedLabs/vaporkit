@@ -626,10 +626,12 @@ function Picker({ appid, initialKind, onClose }: { appid: number; initialKind: K
 				<div>
 					<div className={`${ID}-cap`}>Whole game</div>
 					<div style={{ display: 'grid', gap: 6 }}>
-						<div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 6 }}>
-							<button className={`${ID}-btn w`} disabled={working || match.state !== 'ok'} onClick={doAuto} title="SteamGridDB's best picture for every kind chosen under Whole collections → What to change">
-								Auto artwork
-							</button>
+						<div style={{ display: 'grid', gridTemplateColumns: getSettings().pickerAuto ? '1fr 1fr' : '1fr', gap: 6 }}>
+							{getSettings().pickerAuto && (
+								<button className={`${ID}-btn w`} disabled={working || match.state !== 'ok'} onClick={doAuto} title="SteamGridDB's best picture for every kind chosen under Whole collections → What to change">
+									Auto artwork
+								</button>
+							)}
 							<button className={`${ID}-btn w`} disabled={working || !KINDS.some((k) => hasCustom(appid, k.kind))} onClick={doResetAll} title="Every custom picture of this game back to Steam's own (kept, so Undo all brings them back)">
 								All to Steam
 							</button>
@@ -640,7 +642,7 @@ function Picker({ appid, initialKind, onClose }: { appid: number; initialKind: K
 							</button>
 						)}
 					</div>
-					<label className={`${ID}-chk`} title="Whole collections runs leave this game alone. Auto artwork here still works.">
+					<label className={`${ID}-chk`} title={getSettings().pickerAuto ? 'Whole collections runs leave this game alone. Auto artwork here still works.' : 'Whole collections runs leave this game alone.'}>
 						<input type="checkbox" checked={isExcluded(appid)} onChange={(e) => void setExcluded(appid, e.target.checked)} />
 						Skip in collection runs
 					</label>

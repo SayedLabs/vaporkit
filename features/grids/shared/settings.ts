@@ -127,6 +127,8 @@ export interface Settings {
 	heroHeight: 0 | 1 | 2;
 	/** "Auto artwork" in a game's right-click menu (with SteamGrid Artwork…) */
 	menuAuto: boolean;
+	/** the "Auto artwork" button in the artwork window */
+	pickerAuto: boolean;
 	/** the picker's filters, kept until changed or reset (style, size and file type per kind) */
 	filters: SavedFilters;
 }
@@ -188,6 +190,7 @@ export const DEFAULTS: Settings = {
 	excluded: [],
 	heroHeight: 0,
 	menuAuto: true,
+	pickerAuto: true,
 };
 
 const bool = (v: unknown, d: boolean) => (typeof v === 'boolean' ? v : d);
@@ -219,6 +222,7 @@ export function normalize(raw: any): Settings {
 		excluded: Array.isArray(r.excluded) ? [...new Set((r.excluded as unknown[]).filter((n): n is number => typeof n === 'number' && Number.isInteger(n) && n > 0))].slice(0, 20000) : [],
 		heroHeight: r.heroHeight === 1 || r.heroHeight === 2 ? r.heroHeight : 0,
 		menuAuto: bool(r.menuAuto, DEFAULTS.menuAuto),
+		pickerAuto: bool(r.pickerAuto, DEFAULTS.pickerAuto),
 	};
 }
 

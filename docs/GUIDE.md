@@ -61,7 +61,7 @@ Custom covers, backgrounds, logos and wide covers from [SteamGridDB](https://www
 - Every change keeps a copy of what it replaced: **Undo** and **Redo** in the picker, and a full list under Recent changes.
 - **Whole collections** fills a Steam collection in one go, and the newest run can be undone as a whole.
 - **Icons** too (PNG), written into Steam's own icon file. For Steam games the original is kept and comes back with "Use Steam's" (a non-Steam game goes back to its program's own icon); a Steam update of the game can bring Steam's icon back.
-- **Auto artwork** (in the window and the right-click menu) and **All to Steam**, each undoable in one step.
+- **Auto artwork** (in the window and the right-click menu) and **All to Steam**, each undoable in one step. Auto artwork can be hidden in both places under SteamGrid Artwork → Setup.
 - **From my PC…** uses a PNG or JPEG of your own.
 - **Skip in collection runs** leaves that game alone when a whole collection is filled.
 - **Backups**: save every custom picture under a name and restore it later (a copy of the current state is saved first, and the restore can be undone).

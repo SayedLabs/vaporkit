@@ -194,6 +194,9 @@ function Setup({ s, set, setMsg }: { s: Settings; set: (n: Settings) => void; se
 			<Field label="Auto artwork in the right-click menu" description="Also adds Auto artwork: SteamGridDB's best picture of every kind chosen under Whole collections, in one click (undoable). Pictures that are already custom are kept unless you choose to replace them too. Needs a SteamGridDB key." childrenLayout="inline">
 				<Toggle value={s.menuAuto} disabled={!s.menu} onChange={(v) => set({ ...s, menuAuto: v })} />
 			</Field>
+			<Field label="Auto artwork in the artwork window" description="Shows the Auto artwork button when you open SteamGrid Artwork… on a game." childrenLayout="inline">
+				<Toggle value={s.pickerAuto} onChange={(v) => set({ ...s, pickerAuto: v })} />
+			</Field>
 			<Field label="Header picture height" description="How tall the big picture at the top of a game's page is. Taller shows more of it on wide screens." childrenLayout="below">
 				<Dropdown
 					rgOptions={[
