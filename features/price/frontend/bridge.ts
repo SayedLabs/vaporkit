@@ -10,22 +10,6 @@ import { engineActive } from '../../../frontend/suite/state';
 import { current as tweaks } from '../../tweaks/shared/settings';
 import { backendCall, PAGE_CALLS } from '../shared/net';
 
-/** The picture saver only listens to whoever knows this key (backend/tweaks.lua). Kept in Steam's own storage, which web pages can't read. */
-const PICTURE_KEY = 'sayedlabs.libraryTweaks.key';
-let key = '';
-let keySent = false;
-export async function sendPictureKey() {
-	try {
-		key = localStorage.getItem(PICTURE_KEY) ?? '';
-		if (key.length < 32) {
-			key = Array.from(crypto.getRandomValues(new Uint8Array(24)), (b) => b.toString(16).padStart(2, '0')).join('');
-			localStorage.setItem(PICTURE_KEY, key);
-		}
-		await backend.twPictureKey(key);
-		keySent = true;
-	} catch {}
-}
-
 const saves: number[] = [];
 let saving = false;
 /** Any script on a Steam page could ask for this one, and it writes to the disk: only while its switch is on, one at a time, 20 in five minutes. */
@@ -35,8 +19,7 @@ async function savePicture(url: unknown) {
 	saves.push(Date.now());
 	saving = true;
 	try {
-		if (!keySent) await sendPictureKey();
-		return await backend.twSavePicture(String(url ?? ''), key);
+		return await backend.twSavePicture(String(url ?? ''));
 	} finally {
 		saving = false;
 	}

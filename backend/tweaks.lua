@@ -67,7 +67,7 @@ local function picture_type(p)
     return nil
 end
 
--- the page's own limit is in the client (bridge.ts); this one holds for a script that comes here directly
+-- the page's own limit is in the client (bridge.ts); this one is a second look
 local fetched = {}
 local function too_many()
     local now = os.time()
@@ -77,26 +77,11 @@ local function too_many()
     return false
 end
 
--- Only Vaporkit's own window may save pictures (it checks the switch first). It hands over a random key when Steam
--- starts, before any web page is open; the first key stays, so a script on a page can't bring its own.
-local page_key
----@ffi
---- The key of Vaporkit's own window.
----@param key string
----@return string
-function twPictureKey(key)
-    key = tostring(key or "")
-    if not page_key and #key >= 32 then page_key = key end
-    return "ok"
-end
-
 ---@ffi
 --- Save a Community picture. Returns JSON {saved} (without the full path: a web page asks) or {error}. A picture that is already there is not fetched again.
 ---@param url string
----@param key string
 ---@return string
-function twSavePicture(url, key)
-    if not page_key or tostring(key or "") ~= page_key then return '{"error":"blocked"}' end
+function twSavePicture(url)
     url = tostring(url or "")
     local name = picture_name(url)
     if not name or not json_ok then return '{"error":"blocked"}' end

@@ -1,6 +1,7 @@
 // Vaporkit: Steam tools (store, library and account features) in one Millennium plugin.
 // Only this small file runs at Steam start. Each feature's code is loaded the first time it is needed,
 // and only when it is on: a feature that is off costs nothing but a few bytes on disk.
+import './suite/lock'; // first: the key every backend call needs
 import { definePlugin } from 'millennium';
 import { useEffect, useState } from 'react';
 import { boot, isOn, isReady, onChange, pageFlags, setFeature, suiteSettings } from './suite/state';
@@ -13,7 +14,6 @@ import { startWelcome } from './suite/welcome';
 import { startProblems } from './suite/problems';
 import { FEATS, iconSvg } from './suite/registry';
 import { usePrice } from '../features/price/frontend/store';
-import { sendPictureKey } from '../features/price/frontend/bridge';
 
 // Store pages call these (MILLENNIUM_API.ffi(..., 'frontend:<name>')).
 export { sphStart, sphTake } from '../features/price/frontend/bridge';
@@ -112,7 +112,6 @@ export default definePlugin(() => {
 	} catch (e) {
 		console.error('[Vaporkit] store pages', e);
 	}
-	void sendPictureKey();
 	boot()
 		.then(() => {
 			// keeps the shared fixes for Steam's own windows (cover pop-up slideshow, tooltips) on even when

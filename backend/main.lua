@@ -3,10 +3,19 @@
 local logger     = require("logger")
 local millennium = require("millennium")
 
+-- what is there before our own functions (see guard.lua)
+local before = {}
+for name in pairs(_G) do before[name] = true end
+
 for _, name in ipairs({ "suite", "prices", "account", "ratings", "gifts", "backlog", "ach", "cleaner", "notes", "playtime", "grids", "presets", "disk", "players", "tweaks", "update" }) do
     local ok, err = pcall(require, name)
     if not ok then logger:error("Vaporkit: module " .. name .. " failed to load: " .. tostring(err)) end
 end
+
+-- from here on, only Vaporkit's own window can call them
+local okg, guard = pcall(require, "guard")
+if okg then okg, guard = pcall(guard.close, before) end
+if not okg then logger:error("Vaporkit: the backend could not be closed to web pages: " .. tostring(guard)) end
 
 local function on_load()
     -- Ready first, so nothing here can ever hold Steam up.
