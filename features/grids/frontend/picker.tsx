@@ -918,6 +918,8 @@ function GameSearch({ initial, onPick, onCancel, canCancel }: { initial: string;
 		const id = ++run.current;
 		if (!term.trim()) {
 			setRes(undefined);
+			setErr('');
+			setBusy(false); // (a search still running no longer counts, so it won't say it is done)
 			return;
 		}
 		setBusy(true);

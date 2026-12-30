@@ -2,6 +2,7 @@
 // Only exists while it is open; closing it removes everything and stops any checking.
 import { btnCss } from '../../../frontend/suite/btn';
 import { trapTab } from '../../../frontend/suite/focus';
+import { mouseHeld } from '../../../frontend/suite/held';
 import { effectiveLook } from '../../../frontend/suite/look';
 import { cancelScan, countPoints, needsPoints, gameIcon, GameRow, openGamePage, releaseSaved, scanAll, ScanState } from '../shared/data';
 import { fmtNum, POINTS_HELP } from '../shared/points';
@@ -119,12 +120,16 @@ export async function openAllGames() {
 	const win = doc.defaultView ?? window;
 
 	let closed = false;
+	const mouse = mouseHeld(root);
+	let later: any;
 	const close = () => {
 		if (closed) return;
 		closed = true;
 		cancelScan();
 		win.removeEventListener('keydown', onKey, true);
 		freeTab();
+		mouse.stop();
+		clearTimeout(later);
 		root.remove();
 		// nothing of this window stays behind: its styles and the saved list are freed too
 		doc.getElementById(`${ID}-css`)?.remove();
@@ -223,6 +228,14 @@ export async function openAllGames() {
 		list.innerHTML = html.join('') + (rows.length > shown ? `<button class="ag-more" data-more>Show ${Math.min(PAGE, rows.length - shown)} more</button>` : '');
 	};
 
+	/** The list redrawn by itself (not by a click): never while a mouse button is down on it. */
+	const refreshList = () => {
+		clearTimeout(later);
+		if (closed) return;
+		if (mouse.held()) later = setTimeout(refreshList, 40);
+		else drawList();
+	};
+
 	const draw = () => {
 		drawStats();
 		drawList();
@@ -238,7 +251,7 @@ export async function openAllGames() {
 		drawStats();
 		if (!st.left || Date.now() - listAt > 3000) {
 			listAt = Date.now();
-			drawList();
+			refreshList();
 		}
 	};
 
@@ -276,14 +289,16 @@ export async function openAllGames() {
 				drawStats();
 				if (!p.left || Date.now() - listAt2 > 3000) {
 					listAt2 = Date.now();
-					drawList();
+					refreshList();
 				}
 			})
 				.catch(() => {})
 				.finally(() => {
 					counting = -1;
 					if (mainDocument() !== doc) return close(); // the Steam window was closed meanwhile
-					if (root.isConnected) draw();
+					if (!root.isConnected) return;
+					drawStats();
+					refreshList();
 				});
 			return;
 		}

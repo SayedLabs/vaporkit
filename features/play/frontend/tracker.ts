@@ -4,6 +4,7 @@
 // and stops; while one runs, a one-minute timer adds the time. Every 30 minutes (and after a game
 // closes) Steam's own "total playtime" numbers are compared with what we recorded, so play on
 // other devices (Steam Deck, another PC) still counts.
+import { beforeRestart } from '../../../frontend/suite/flush';
 import { getSettings, Settings } from '../shared/settings';
 import { addDays, dayKey, startOfDay } from '../shared/util';
 import { ensureAccount, readJson, writeJson } from '../shared/store';
@@ -223,6 +224,11 @@ async function save(force = false) {
 	else delete hist.open;
 	if (!(await writeJson('history', hist))) dirty = true;
 }
+
+beforeRestart(() => {
+	advance(Date.now());
+	return save();
+});
 
 function day(k: string): Day {
 	let d = hist!.days[k];

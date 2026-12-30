@@ -1,7 +1,8 @@
 // The Insights window: a panel over the Steam window with your playtime for a week / month / year.
 // Plain DOM (no hooks into Steam's UI). Nothing runs until you open it; closing removes it fully.
 import { btnCss } from '../../../frontend/suite/btn';
-import { trapTab } from '../../../frontend/suite/focus';
+import { letGo, trapTab } from '../../../frontend/suite/focus';
+import { mouseHeld } from '../../../frontend/suite/held';
 import { effectiveLook } from '../../../frontend/suite/look';
 import { getSettings, onSettings, Range, RANGES, Settings } from '../shared/settings';
 import { period, summarize, Summary } from '../shared/stats';
@@ -517,6 +518,7 @@ async function render(root: HTMLElement, keepTable = false) {
 	const oldTable = keepTable ? (root.querySelector('.tbl') as HTMLElement | null) : null;
 	const tableHtml = oldTable ? '' : table(sum, v, s); // live updates keep the table (the heaviest part)
 	rememberFocus(root);
+	letGo(root);
 	root.innerHTML = `
 		<div class="w-head">
 			<div class="w-title"><i>◷</i>Playtime Insights</div>
@@ -594,6 +596,7 @@ async function renderTable(root: HTMLElement) {
 	const q = root.querySelector('[data-q]') as HTMLInputElement | null;
 	const hadFocus = !!q && root.ownerDocument.activeElement === q;
 	const [from, to] = [q?.selectionStart ?? 0, q?.selectionEnd ?? 0];
+	letGo(box);
 	box.innerHTML = table(lastSum, state!, s);
 	if (hadFocus) {
 		const nq = box.querySelector('[data-q]') as HTMLInputElement | null;
@@ -686,19 +689,13 @@ export async function openInsights(range?: Range, addFor?: number) {
 	};
 	// while a mouse button is held in the window nothing is redrawn (for 3 s at most): leaving a price field saves it, and
 	// a redraw between press and release would swap the button under the mouse, so its click would be lost
-	let heldSince = 0;
-	const letUp = () => void (heldSince = 0);
-	back.addEventListener('mousedown', () => void (heldSince = Date.now()), true);
-	const ends = ['mouseup', 'dragend', 'blur'];
-	const view = doc.defaultView;
-	const onEnd = (e: Event) => (e.type !== 'blur' || e.target === view) && letUp();
-	ends.forEach((n) => view?.addEventListener(n, onEnd, true));
-	cleanupFns.push(() => ends.forEach((n) => view?.removeEventListener(n, onEnd, true)));
+	const mouse = mouseHeld(back);
+	cleanupFns.push(mouse.stop);
 	const draw = (table: boolean, rest: boolean, delay = 0) => {
 		want = { table: want.table || table, rest: want.rest || rest };
 		clearTimeout(pending);
 		pending = setTimeout(() => {
-			if (Date.now() - heldSince < 3000 && root.isConnected) return draw(false, false, 40);
+			if (mouse.held() && root.isConnected) return draw(false, false, 40);
 			const w = want;
 			want = { table: false, rest: false };
 			if (!root.isConnected) return;
