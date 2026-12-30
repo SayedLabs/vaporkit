@@ -12,6 +12,7 @@ import { getHistory, loadHistory, onHistory, runningNow, totalPlayed } from './t
 import { costOf, costPerHour, loadPriceData, onPrices } from './prices';
 import { handFor, handItems, onHand } from './manual';
 import { openInsights } from './dashboard';
+import { whenFree } from '../../../frontend/suite/held';
 import { onPulse } from '../../../frontend/suite/pulse';
 import { keepSidePlace, keyClicks, sideBefore, sideCardCss, sideColumn } from '../../../frontend/suite/sidecol';
 
@@ -211,7 +212,8 @@ function update(force = false) {
 		return;
 	}
 	if (card?.isConnected && lastKey === key && force) {
-		card.innerHTML = render(appid, s, card.classList.contains('pc-bar') ? 'bar' : 'side');
+		// (the numbers move once a minute while a game runs: a press on "Insights" must not lose its click to that)
+		whenFree(card, () => settings && (card.innerHTML = render(appid, settings, card.classList.contains('pc-bar') ? 'bar' : 'side')));
 		return;
 	}
 	if (gaveUp === key) return;

@@ -8,6 +8,7 @@ import { pagePlayBar } from '../../../frontend/suite/gamestat';
 import { asObject, loadRatings, loadSettings, RatingsData } from '../shared/ratings/sources';
 import { LibPlacement, LibSettings } from '../shared/ratings/settings';
 import { diag } from '../shared/diag';
+import { whenFree } from '../../../frontend/suite/held';
 import { onPulse, pulseNow } from '../../../frontend/suite/pulse';
 import { onBackOnline } from '../../../frontend/suite/online';
 import { be } from '../shared/net';
@@ -494,7 +495,8 @@ async function update(s: LibSettings, cacheHours = 24) {
 		let done = false;
 		// a non-Steam shortcut has no store page: nothing to ask the sources for (your own score still works)
 		const shortcut = appid > 0x7fffffff;
-		const draw = () => {
+		const draw = () => whenFree(card, redraw);
+		const redraw = () => {
 			if (!card.isConnected) return;
 			const html = render(data, mine, s, kind, done, shortcut);
 			card.innerHTML = html;

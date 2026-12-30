@@ -8,6 +8,7 @@ import { AchGroup, buildGroups, GROUP_SORTS, sortAch } from '../shared/groups';
 import { achPoints, fmtNum, POINTS_HELP, sumPoints } from '../shared/points';
 import { applyTheme } from '../shared/theme';
 import { diag } from '../shared/diag';
+import { whenFree } from '../../../frontend/suite/held';
 import { onPulse } from '../../../frontend/suite/pulse';
 import { keepSidePlace, keyClicks, sideBefore, sideCardCss, sideColumn } from '../../../frontend/suite/sidecol';
 import { openAllGames } from './allGames';
@@ -432,8 +433,10 @@ async function tick() {
 			if (!card.isConnected || my !== token || myLayout !== layoutGen) return;
 			if (!n || !hasGlobal(n)) continue;
 			g = n;
-			card.innerHTML = render(n, settings);
-			fillGroups(card, n);
+			whenFree(card, () => {
+				card.innerHTML = render(n, settings);
+				fillGroups(card, n);
+			});
 			rememberProgress(n).catch(() => {});
 			return;
 		}

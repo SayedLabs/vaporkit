@@ -4,6 +4,7 @@ import { mainWindowDoc, onPulse, pulseNow } from '../../../frontend/suite/pulse'
 import { keepSidePlace, sideBefore, sideCardCss, sideColumn } from '../../../frontend/suite/sidecol';
 import { currentPrice, onPrice } from '../../price/frontend/store';
 import { applyTheme, DEFAULT_THEME } from '../../price/shared/theme';
+import { watchMouse, whenFree } from '../../../frontend/suite/held';
 import { onBackOnline } from '../../../frontend/suite/online';
 import { askAgain, Facts, forget, loadFacts, Part, PARTS } from '../shared/data';
 import { current, onSettings } from '../shared/settings';
@@ -86,7 +87,7 @@ function tick() {
 	if (old && old.isConnected && old.dataset.key === key) {
 		if ((old as any)._html !== html) {
 			(old as any)._html = html;
-			old.innerHTML = html;
+			whenFree(old, () => (old.innerHTML = html));
 		}
 		// Steam adds panels later: keep the card's place among them, and their width
 		keepSidePlace(old, s.place !== 'sideTop');
@@ -110,6 +111,7 @@ function tick() {
 		st.textContent = CSS;
 		doc.head.appendChild(st);
 	}
+	watchMouse(doc);
 	const card = doc.createElement('div');
 	card.id = ID;
 	card.dataset.key = key;

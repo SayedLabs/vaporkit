@@ -88,7 +88,7 @@ function build(d: Record<string, string>) {
 /** Lengths of time and counts: 12h 30m, 45 min, 3.5 h. */
 function units(s: string): string | undefined {
 	if (lang !== 'ar') return undefined;
-	const m = /^(\d[\d,.]*)\s?h(?:rs?|ours?)?(?:\s(\d+)\s?m(?:in)?)?$/.exec(s);
+	const m = /^(\d[\d,.]*)\s?h(?:rs?)?(?:\s(\d+)\s?m(?:in)?)?$/.exec(s);
 	if (m) return m[2] ? `${m[1]} س ${m[2]} د` : `${m[1]} س`;
 	const n = /^(\d[\d,.]*)\s?m(?:in)?$/.exec(s);
 	return n ? `${n[1]} د` : undefined;

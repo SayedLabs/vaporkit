@@ -1,5 +1,6 @@
 // Finds the right-hand column of a Library game page (Friends who play, Achievements, ...), in any Steam language.
 // Shared by every Vaporkit card that sits there.
+import { watchMouse } from './held';
 import { findClassModule, playSectionClasses } from 'millennium';
 
 const SIDE_TITLES = /^(friends who play|achievements|notes|screenshots|trading cards|dlc|additional content|workshop|community content|reviews?|your review|controller|ratings & playtime)$/i;
@@ -212,6 +213,7 @@ export function sideColumn(doc: Document, selfId: string, byShape: boolean): { c
 
 /** Enter and Space press what is not a real button (role="button" tabindex="0"). */
 export function keyClicks(el: HTMLElement) {
+	watchMouse(el.ownerDocument); // (these cards redraw by themselves: see whenFree)
 	el.addEventListener('keydown', (e) => {
 		const t = e.target as HTMLElement;
 		if ((e.key !== 'Enter' && e.key !== ' ') || t.getAttribute('role') !== 'button' || t.tagName === 'BUTTON') return;

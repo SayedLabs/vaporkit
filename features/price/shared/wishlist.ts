@@ -75,7 +75,11 @@ export interface WishState {
 const getData = async <T>(name: string): Promise<T | undefined> => asObject<T>(await be.dataGet(name).catch(() => ''));
 const setData = (name: string, v: unknown) => be.dataSet(name, JSON.stringify(v)).catch(() => false);
 
-export const loadWishState = () => getData<WishState>('wishlist_state');
+export const loadWishState = async (): Promise<WishState | undefined> => {
+	const st = await getData<WishState>('wishlist_state');
+	// a damaged file counts as "not checked yet": without a real time the next check would never come
+	return st && Number.isFinite(st.at) && Array.isArray(st.deals) ? { ...st, total: Number(st.total) || 0, notified: st.notified ?? {} } : undefined;
+};
 
 /** Only well-formed targets (anything else in the file is ignored, never thrown away by a read). */
 export function cleanTargets(raw: any): WishTargets {
