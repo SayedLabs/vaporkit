@@ -158,9 +158,10 @@ function barList(items: { name: string; value: number; label: string; href?: str
 		.join('');
 }
 
-function spendingCard(sp: Spending | undefined, status: string, total?: Total) {
+function spendingCard(sp: Spending | undefined, status: string, total?: Total, failed = false) {
 	let h = `<div class="ss-card" id="ss-spend"><h2>Money spent on Steam<span>${sp ? `${fmt(sp.rows)} transactions · ${esc(new Date(sp.at).toLocaleString('en-US', { day: 'numeric', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' }))}` : ''}</span></h2>`;
 	if (!sp) return h + `<div class="ss-note">${esc(status || 'Adding up your purchase history…')}</div></div>`;
+	if (failed) h += `<div class="ss-note" style="color:var(--sph-bad);margin-bottom:8px">${esc(status)}</div>`;
 	if (!sp.list.length) return h + `<div class="ss-note">No purchases found in your purchase history.</div></div>`;
 	if (total?.mixed)
 		h += `<div class="ss-k">Total spent, all currencies</div><div class="ss-big">≈ ${esc(amt(total.v, total.cur))}</div><div class="ss-note" style="margin:2px 0 14px">Converted with exchange rates from ${esc(total.at ? new Date(total.at).toLocaleDateString('en-US', { month: 'short', day: 'numeric' }) : 'today')}. Each currency on its own:</div>`;
@@ -361,6 +362,8 @@ async function open(settings: Settings) {
 	let fx: Rates | undefined;
 	let loaded = false;
 	let status = '';
+	/** the last count failed */
+	let failed = false;
 	const opts = { sort: 'new', barely: false, all: false };
 
 	const render = () => {
@@ -388,7 +391,7 @@ async function open(settings: Settings) {
 			`<div class="ss-wrap"><div class="ss-top"><div><h1>${showStats ? 'Your Steam account' : 'Wishlist deals'}</h1><div class="ss-sub">Vaporkit · only you can see this</div></div><button class="ss-x" data-act="close">Close ✕</button></div>` +
 			(showStats ? `<div class="ss-tiles">${spendTile}${libP.tiles}</div>` : '') +
 			(wantWish ? wishlistCard(wish, settings) : '') +
-			(showStats ? spendingCard(sp, status, totalOf(sp, storeCur, fx)) + libP.cards + backlogCard(lib, opts) : '') +
+			(showStats ? spendingCard(sp, status, totalOf(sp, storeCur, fx), failed) + libP.cards + backlogCard(lib, opts) : '') +
 			(!wantWish ? wishlistCard(wish, settings) : '') +
 			(showStats && lib ? `<div class="ss-note">Library data from ${esc(new Date(lib.at).toLocaleString('en-US', { day: 'numeric', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' }))}.</div>` : '') +
 			`</div>`;
@@ -409,15 +412,18 @@ async function open(settings: Settings) {
 			history.replaceState(null, '', location.pathname + location.search);
 			return;
 		} else if (act === 'rescan') {
+			const was = sp;
 			sp = undefined;
-			scan();
+			scan(was);
 		}
 		render();
 	});
 
-	const scan = async () => {
+	/** `was`: the figures shown until now, back again (with the reason) when the new count fails */
+	const scan = async (was?: Spending) => {
 		try {
 			// a crawl that is already running (started by an earlier opening of this page) is joined, not doubled
+			failed = false;
 			status = (scanning && scanStatus) || 'Adding up your purchase history…';
 			const job = sharedScan();
 			onScanProgress = (m) => {
@@ -429,6 +435,8 @@ async function open(settings: Settings) {
 			sp = await job;
 		} catch (e: any) {
 			status = `Could not read the purchase history: ${e?.message ?? e}`;
+			sp ??= was;
+			failed = true;
 		}
 		render();
 	};

@@ -10,6 +10,7 @@ import { REGION_CSS, regionBlock } from './regionCompare';
 import { countryName, SectionId, SECTIONS, Settings } from '../shared/settings';
 import { computeStats, PricePoint, windowed } from '../shared/stats';
 import { be } from '../shared/net';
+import { decimalsOf } from '../../play/shared/util';
 
 const BOX_ID = 'sph-price-box';
 const DAY = 86400000;
@@ -301,7 +302,7 @@ function targetHtml(ctx: Ctx, editing: boolean): string {
 	const msg = ctx.targetMsg ? `<span class="sph-err">${esc(ctx.targetMsg)}</span>` : '';
 	if (editing)
 		return (
-			`<span class="sph-k">Target price</span><input type="number" min="0" step="0.01" class="sph-tin" value="${t ? esc(t.price) : cur ? esc(cur.price) : ''}">` +
+			`<span class="sph-k">Target price</span><input type="number" min="0" step="any" class="sph-tin" value="${t ? esc(t.price) : cur ? esc(cur.price) : ''}">` +
 			`<span class="sph-s" style="margin:0">${esc(t?.currency || ctx.data.currency)}</span><a data-t="save">Save</a><a data-t="cancel">Cancel</a>${msg}`
 		);
 	if (ctx.targetFailed) return `<span class="sph-s" style="margin:0">Target prices can't be read right now.</span>${msg}`;
@@ -323,7 +324,8 @@ function wireTarget(box: HTMLElement, ctx: Ctx, editing = false) {
 	const save = () => {
 		const v = Number(String(input?.value ?? '').replace(',', '.'));
 		if (!input?.value.trim() || !Number.isFinite(v) || v < 0) return input?.focus();
-		ctx.onTarget?.(Math.round(v * 100) / 100);
+		const f = 10 ** decimalsOf(ctx.target?.currency || ctx.data.currency);
+		ctx.onTarget?.(Math.round(v * f) / f);
 	};
 	input?.focus();
 	input?.addEventListener('keydown', (e) => {

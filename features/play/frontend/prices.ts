@@ -58,6 +58,17 @@ const emit = () =>
 		} catch {}
 	});
 
+/** Only well-formed prices: the file can also come from a backup, and its values are drawn in the window. */
+export function cleanPaid(d: PaidFile | undefined): PaidFile {
+	const items: Record<string, Paid> = {};
+	for (const [k, p] of Object.entries<any>(d?.items ?? {})) {
+		const v = Number(p?.v);
+		if (!/^\d+$/.test(k) || p?.v == null || !Number.isFinite(v) || v < 0) continue;
+		items[k] = { ...p, v, cur: String(p.cur ?? ''), src: p.src === 'manual' ? 'manual' : 'history' };
+	}
+	return { ...d, at: Number(d?.at) || 0, items };
+}
+
 export function loadPriceData(): Promise<void> {
 	if (!loaded)
 		loaded = (async () => {
@@ -65,7 +76,7 @@ export function loadPriceData(): Promise<void> {
 			const [a, b] = await Promise.all([readJson<PriceFile>('prices', (d) => !!d?.items), readJson<PaidFile>('paid', (d) => !!d?.items)]);
 			prices = a.data;
 			if (prices && !Array.isArray(prices.miss)) prices.miss = [];
-			paid = b.data ?? { at: 0, items: {} };
+			paid = cleanPaid(b.data);
 			canSavePaid = b.canSave;
 		})();
 	return loaded;
@@ -77,7 +88,7 @@ async function savePaid() {
 		const r = await readJson<PaidFile>('paid', (d) => !!d?.items);
 		if (!r.canSave) return;
 		canSavePaid = true;
-		if (r.data) paid = { at: paid.at || r.data.at, items: { ...r.data.items, ...paid.items } };
+		if (r.data) paid = { at: paid.at || Number(r.data.at) || 0, items: { ...cleanPaid(r.data).items, ...paid.items } };
 	}
 	await writeJson('paid', paid);
 }
@@ -352,6 +363,8 @@ async function applyPurchasesNow(): Promise<{ games: number; purchases: number; 
 	if (!pf?.list || !pf.at) return undefined;
 	const historyGames = () => Object.values(paid.items).filter((p) => p.src === 'history').length;
 	if (paid.at === pf.at) return { games: historyGames(), purchases: pf.list.length, at: pf.at };
+	// (a damaged entry is skipped, it must not lose the others)
+	const list = pf.list.filter((p) => !!p && Array.isArray(p.n) && p.n.every((n) => typeof n === 'string') && typeof p.c === 'string' && Number.isFinite(p.v));
 	const byName = new Map<string, number>();
 	try {
 		for (const a of W.appStore?.allApps ?? []) {
@@ -377,7 +390,7 @@ async function applyPurchasesNow(): Promise<{ games: number; purchases: number; 
 	};
 	const sums = new Map<number, Paid>();
 	// oldest first, so the date kept is the first purchase
-	for (const p of [...pf.list].reverse()) {
+	for (const p of [...list].reverse()) {
 		const items = p.n.map((n) => ({ n, m: match(n) }));
 		if (!items.some((i) => i.m)) continue;
 		// split a purchase with several items by store price; unknown items get the average

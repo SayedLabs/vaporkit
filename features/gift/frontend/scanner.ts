@@ -143,7 +143,8 @@ async function scanLicenses(ctx: Ctx) {
 			// a raw copy is only kept when the page could not be used and "Save troubleshooting files" is on
 			await debug('licenses', html);
 			if (page === 1) throw new Error('Not signed in to the Steam store (licenses page had no table).');
-			break;
+			// a half list must not replace the whole one saved earlier
+			throw new Error('Steam stopped answering part-way through the licenses; the earlier data was kept.');
 		}
 		rows = rows.concat(parseLicenses(doc));
 		total ||= (doc.querySelector('.license_paginator_ctn span')?.textContent ?? '').match(/of\s+([\d,]+)/)?.[1] ?? '';

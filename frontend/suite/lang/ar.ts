@@ -1455,6 +1455,7 @@ const ar: Record<string, string> = {
 	"Reading your purchase history… {0} rows": "جارٍ قراءة سجل مشترياتك… {0} صف",
 	"it couldn’t be saved. Restart Steam and try again.": "تعذر حفظه. أعد تشغيل Steam وحاول مجدداً.",
 	"Done: {0} purchases read. Go back to Steam: cost per hour now uses what you paid.": "تم: قُرئت {0} عملية شراء. ارجع إلى Steam: تكلفة الساعة تستخدم الآن ما دفعته.",
+	"Steam stopped answering part-way": "توقف Steam عن الرد قبل النهاية",
 	"Could not read the purchase history: {0}": "تعذرت قراءة سجل المشتريات: {0}",
 	"Shown on a game's Library page, after Achievements. Hover it to see when it was last updated. Games Steam has no count for, and games you added to Steam yourself, show nothing.": "يظهر في صفحة اللعبة بالمكتبة بعد الإنجازات. مرر فوقه لترى آخر تحديث. الألعاب التي لا عدد لها في Steam والتي أضفتها بنفسك لا تعرض شيئاً.",
 	"Update every": "تحديث كل",

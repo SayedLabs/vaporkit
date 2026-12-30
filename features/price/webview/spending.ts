@@ -1,5 +1,6 @@
 // Adds up the Steam purchase history (store.steampowered.com/account/history), page by page.
 // Same-origin requests with the store's own login. English page so the row types can be read.
+import { moreRows } from '../shared/history';
 import { decimalsOf, parseAmount } from '../../play/shared/util';
 
 export interface CurrencySpend {
@@ -116,8 +117,9 @@ export async function scanSpending(progress: (msg: string) => void): Promise<Spe
 			.concat(`sessionid=${encodeURIComponent(sessionid)}`)
 			.join('&');
 		const j = await (await get('/account/AjaxLoadMoreHistory/?l=english', { method: 'POST', headers: { 'Content-Type': 'application/x-www-form-urlencoded; charset=UTF-8' }, body })).json();
-		if (!j?.html || !/wallet_table_row/.test(j.html)) break;
-		const d = new DOMParser().parseFromString(`<table><tbody>${j.html}</tbody></table>`, 'text/html');
+		const more = moreRows(j);
+		if (!/wallet_table_row/.test(more)) break;
+		const d = new DOMParser().parseFromString(`<table><tbody>${more}</tbody></table>`, 'text/html');
 		const trs = d.querySelectorAll('tr.wallet_table_row');
 		trs.forEach((tr) => addRow(acc, tr, state));
 		rows += trs.length;

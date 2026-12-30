@@ -42,15 +42,35 @@ async function savePicture(url: unknown) {
 	}
 }
 
+/**
+ * What a page may ask for by name. Any script on a Steam page can call sphStart, so it gets only the files and
+ * the IsThereAnyDeal questions our own page code uses: never play history, prices paid, or data the client draws.
+ */
+const FILES: Record<string, readonly string[]> = {
+	dataGet: ['store_country', 'library', 'wishlist_state', 'spending', 'wishlist_ids'],
+	dataSet: ['store_country', 'spending', 'wishlist_ids'],
+	dataRead: ['wishlist_targets', 'my_ratings'],
+	dataWrite: ['wishlist_targets', 'my_ratings'],
+	ptiRead: ['settings', 'country'],
+	ptiWrite: ['country', 'purchases'],
+};
+const ITAD = /^\/(games\/(lookup\/v1|overview\/v2|history\/v2|info\/v2|prices\/v3)|lookup\/id\/shop\/\d+\/v1)$/;
+function pageMay(name: string, args: unknown[]): boolean {
+	if (!(PAGE_CALLS as readonly string[]).includes(name)) return false;
+	if (FILES[name]) return FILES[name].includes(args[0] as string);
+	if (name === 'itadFetch') return ITAD.test(String(args[0])) && (args[2] === 'GET' || args[2] === 'POST');
+	return true;
+}
+
 const jobs = new Map<number, string | null>();
 let nextJob = Date.now() % 1e9; // a page still polling after a client reload can't get someone else's answer
 export function sphStart(name: string, argsJson: string): string {
-	if (!(PAGE_CALLS as readonly string[]).includes(name)) return '';
 	let args: unknown[] = [];
 	try {
 		args = JSON.parse(argsJson);
 	} catch {}
 	if (!Array.isArray(args) || args.length > 6) args = [];
+	if (!pageMay(name, args)) return '';
 	const id = nextJob++;
 	jobs.set(id, null);
 	setTimeout(async () => {

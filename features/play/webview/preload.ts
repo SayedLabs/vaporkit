@@ -8,6 +8,7 @@
 import { normalizeSettings } from '../shared/settings';
 import { applyTheme } from '../shared/theme';
 import { asObj, decimalsOf, parseAmount } from '../shared/util';
+import { moreRows } from '../../price/shared/history';
 import { be } from '../../price/shared/net';
 
 // Same look as the Insights window (the --sph-* colours from "Colours & look").
@@ -130,8 +131,9 @@ async function importHistory() {
 				.concat(`sessionid=${encodeURIComponent(sessionid)}`)
 				.join('&');
 			const j = await (await get('/account/AjaxLoadMoreHistory/?l=english', { method: 'POST', headers: { 'Content-Type': 'application/x-www-form-urlencoded; charset=UTF-8' }, body })).json();
-			if (!j?.html || !/wallet_table_row/.test(j.html)) break;
-			const d = new DOMParser().parseFromString(`<table><tbody>${j.html}</tbody></table>`, 'text/html');
+			const more = moreRows(j);
+			if (!/wallet_table_row/.test(more)) break;
+			const d = new DOMParser().parseFromString(`<table><tbody>${more}</tbody></table>`, 'text/html');
 			const trs = d.querySelectorAll('tr.wallet_table_row');
 			trs.forEach((tr) => {
 				const p = readRow(tr);
