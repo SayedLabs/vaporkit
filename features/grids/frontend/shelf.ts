@@ -4,7 +4,7 @@
 // it is back to Steam's own. Off unless the user turns it on, and never made before a SteamGridDB key is saved.
 // It is filled by its saved id (or, to share one collection between this account's PCs, its exact name), and
 // it is only ever deleted by its saved id.
-import { customKinds, customReadOk, getKeyHint, getSettings, onChange, onCustomChange, refreshKey, saveSettings, settingsLoaded } from './core';
+import { accountId, customKinds, customReadOk, getKeyHint, getSettings, onChange, onCustomChange, refreshKey, saveSettings, settingsLoaded } from './core';
 import { mainWindowDoc, onPulse } from '../../../frontend/suite/pulse';
 import { getCollection, steamCollectionsReady, userCollections, whenSteamReady } from '../../../frontend/suite/ready';
 
@@ -23,9 +23,25 @@ const collectionIds = (c: any): number[] => {
 function findShelf() {
 	return ownShelf() || userCollections().find((x: any) => x?.displayName === SHELF_NAME);
 }
+/** What this account has saved: its collection's id and the games this PC put in it. Every account has its own. */
+function saved(): { id: string; mine: number[] } {
+	const s = getSettings();
+	const by = s.shelfBy[accountId()];
+	if (by) return by;
+	// from an older version, which kept one for all accounts: only this account's when Steam knows the collection here
+	return s.shelfId && getCollection(s.shelfId) ? { id: s.shelfId, mine: s.shelfMine } : { id: '', mine: [] };
+}
+async function keep(id: string, mine: number[]) {
+	const s = getSettings();
+	const a = accountId();
+	if (!a) return;
+	// (another account's collection from an older version stays noted until that account is signed in)
+	const old = s.shelfId && s.shelfId !== saved().id ? {} : { shelfId: id, shelfMine: mine };
+	await saveSettings({ ...s, ...old, shelfBy: { ...s.shelfBy, [a]: { id, mine } } });
+}
 /** The collection this PC made or filled (its id is saved): the only one that is ever deleted. */
 function ownShelf() {
-	const id = getSettings().shelfId;
+	const { id } = saved();
 	return id ? getCollection(id) : undefined;
 }
 
@@ -37,11 +53,11 @@ let removing: Promise<string> | undefined;
 let deleting: Promise<void> | undefined;
 let again = false;
 /** The games this PC had in the collection at its last sync, saved only when the list changed. */
-async function saveMine(ids: number[], shelfId = getSettings().shelfId) {
-	const s = getSettings();
+async function saveMine(ids: number[], shelfId = saved().id) {
+	const s = saved();
 	const next = [...ids].sort((a, b) => a - b);
-	if (s.shelfId === shelfId && next.join() === [...s.shelfMine].sort((a, b) => a - b).join()) return;
-	await saveSettings({ ...s, shelfId, shelfMine: next });
+	if (getSettings().shelfBy[accountId()] && s.id === shelfId && next.join() === [...s.mine].sort((a, b) => a - b).join()) return;
+	await keep(shelfId, next);
 }
 /** One sync at a time (two could both create it); a change during a run starts one more run after it. */
 export function syncShelf(): Promise<string> {
@@ -95,7 +111,7 @@ async function doSync(): Promise<string> {
 		if (c.id) await saveMine([...want.keys()], String(c.id));
 		return `Made the collection with ${want.size} game${want.size === 1 ? '' : 's'}.`;
 	}
-	if (c.id && getSettings().shelfId !== String(c.id)) await saveSettings({ ...getSettings(), shelfId: String(c.id) });
+	if (c.id && saved().id !== String(c.id)) await keep(String(c.id), saved().mine);
 	const have = new Set(collectionIds(c));
 	// the folder suddenly holding nothing while the collection has games is far more likely a wrong read
 	// than every game being reset at once: leave it (turning the setting off and on rebuilds it)
@@ -103,7 +119,7 @@ async function doSync(): Promise<string> {
 	const add = [...want.keys()].filter((id) => !have.has(id)).map((id) => want.get(id));
 	// The collection is shared by every PC of the account, but custom artwork is not: only games this PC had in
 	// it at its last sync are taken out. A game put in by another PC (no custom art here) stays.
-	const mine = new Set(getSettings().shelfMine);
+	const mine = new Set(saved().mine);
 	const remove = [...have].filter((id) => !want.has(id) && mine.has(id)).map((id) => as.GetAppOverviewByAppID?.(id)).filter(Boolean);
 	if (!add.length && !remove.length) {
 		await saveMine([...want.keys()]);
@@ -134,7 +150,7 @@ export function removeShelf(): Promise<string> {
 				if (typeof c.Delete === 'function') await c.Delete();
 				else if (typeof cs.DeleteCollection === 'function') await cs.DeleteCollection(c.id);
 			}
-			await saveSettings({ ...getSettings(), shelfId: '', shelfMine: [] });
+			await keep('', []);
 			return c ? 'Removed the collection. Your games and artwork are untouched.' : '';
 		})();
 		const mark: Promise<void> = work
@@ -200,7 +216,7 @@ export function applyCompact(on: boolean) {
 /** The setting is off but a collection of ours is still known (it was turned off before Steam was ready): remove it. */
 function leftover() {
 	const s = getSettings();
-	if (stopped || !settingsLoaded() || s.shelf || !s.shelfId) return;
+	if (stopped || !settingsLoaded() || s.shelf || !(s.shelfBy[accountId()] ?? { id: s.shelfId }).id) return;
 	whenSteamReady()
 		.then((ok) => (ok ? removeShelf() : undefined))
 		.catch((e) => console.warn('[SteamGrid Artwork] collection', e));

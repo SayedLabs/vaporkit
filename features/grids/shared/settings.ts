@@ -119,6 +119,8 @@ export interface Settings {
 	/** the games this PC had in that collection at its last sync: only these are ever taken out again
 	 *  (the collection is shared by every PC of the account, custom artwork is not) */
 	shelfMine: number[];
+	/** the same two for each Steam account on this PC (by its short id); the two above are what an older version wrote */
+	shelfBy: Record<string, { id: string; mine: number[] }>;
 	/** tighter rows in the Library's shelf menu (Steam's own list, only its look) */
 	compactShelf: boolean;
 	/** games left alone by collection runs (Auto artwork on the game itself still works) */
@@ -185,6 +187,7 @@ export const DEFAULTS: Settings = {
 	shelf: false,
 	shelfId: '',
 	shelfMine: [],
+	shelfBy: {},
 	compactShelf: false,
 	filters: NO_FILTERS,
 	excluded: [],
@@ -195,6 +198,7 @@ export const DEFAULTS: Settings = {
 
 const bool = (v: unknown, d: boolean) => (typeof v === 'boolean' ? v : d);
 
+const appIds = (v: unknown): number[] => (Array.isArray(v) ? [...new Set((v as unknown[]).filter((n): n is number => typeof n === 'number' && Number.isInteger(n) && n > 0))].slice(0, 50000) : []);
 export function normalize(raw: any): Settings {
 	const r = raw && typeof raw === 'object' ? raw : {};
 	const kinds = Array.isArray(r.bulkKinds) ? (r.bulkKinds.filter(isKind) as Kind[]) : DEFAULTS.bulkKinds;
@@ -216,7 +220,12 @@ export function normalize(raw: any): Settings {
 		// off for new installs; an install from before that default changed keeps the collection it already made
 		shelf: bool(r.shelf, typeof r.shelfId === 'string' && r.shelfId !== '' ? true : DEFAULTS.shelf),
 		shelfId: typeof r.shelfId === 'string' && r.shelfId.length < 100 ? r.shelfId : '',
-		shelfMine: Array.isArray(r.shelfMine) ? [...new Set((r.shelfMine as unknown[]).filter((n): n is number => typeof n === 'number' && Number.isInteger(n) && n > 0))].slice(0, 50000) : [],
+		shelfMine: appIds(r.shelfMine),
+		shelfBy: Object.fromEntries(
+			Object.entries<any>(r.shelfBy && typeof r.shelfBy === 'object' && !Array.isArray(r.shelfBy) ? r.shelfBy : {})
+				.filter(([k, x]) => /^\d{1,20}$/.test(k) && typeof x?.id === 'string' && x.id.length < 100)
+				.map(([k, x]) => [k, { id: x.id, mine: appIds(x.mine) }]),
+		),
 		compactShelf: bool(r.compactShelf, DEFAULTS.compactShelf),
 		filters: normalizeFilters(r.filters),
 		excluded: Array.isArray(r.excluded) ? [...new Set((r.excluded as unknown[]).filter((n): n is number => typeof n === 'number' && Number.isInteger(n) && n > 0))].slice(0, 20000) : [],

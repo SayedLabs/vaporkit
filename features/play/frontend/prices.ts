@@ -11,6 +11,8 @@ const W = window as any;
 
 export interface PriceFile {
 	at: number;
+	/** some prices could not be loaded that time: all are asked for again from this moment on */
+	retry?: number;
 	cc: string;
 	cur: string;
 	/** appid -> [regular, current] in cents; 0 = free to play */
@@ -168,7 +170,7 @@ export async function refreshPrices(force = false, progress?: (done: number, tot
 	if (!ids.length) return 'Could not read the library yet.';
 	const sameCountry = !!prices && prices.cc === cc;
 	const mine = new Set(ids);
-	const fresh = sameCountry && Date.now() - prices!.at < s.priceDays * 86400000;
+	const fresh = sameCountry && Date.now() - prices!.at < s.priceDays * 86400000 && !(prices!.retry && Date.now() > prices!.retry);
 	let todo = ids;
 	if (fresh && !force) {
 		const known = new Set([...Object.keys(prices!.items).map(Number), ...prices!.miss]);
@@ -237,7 +239,12 @@ export async function refreshPrices(force = false, progress?: (done: number, tot
 		}
 		progress?.(todo.length, todo.length);
 		if (ok) {
-			if (!fresh || force) next.at = Date.now();
+			if (!fresh || force) {
+				next.at = Date.now();
+				// the ones that failed keep their old price: not for days, only until the next try
+				if (failed) next.retry = next.at + 6 * 3600000;
+				else delete next.retry;
+			}
 			if (!next.cur) next.cur = CURRENCY_OF[cc] ?? '';
 			prices = next;
 			await writeJson('prices', next);

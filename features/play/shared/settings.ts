@@ -1,3 +1,4 @@
+import { beforeRestart } from '../../../frontend/suite/flush';
 import { DEFAULT_THEME, normalizeTheme, Theme } from './theme';
 import { readJson, writeJson } from './store';
 
@@ -174,6 +175,12 @@ function mergeChanges(onto: any, n: any): any {
 let gen = 0;
 
 let saveTimer: any;
+/** the change that still waits to be written */
+let save: (() => Promise<void>) | undefined;
+beforeRestart(() => {
+	clearTimeout(saveTimer);
+	return save?.();
+});
 export function setSettings(n: Settings) {
 	const myGen = ++gen;
 	current = normalizeSettings(n);
@@ -183,7 +190,8 @@ export function setSettings(n: Settings) {
 		} catch {}
 	});
 	clearTimeout(saveTimer);
-	saveTimer = setTimeout(async () => {
+	save = async () => {
+		save = undefined;
 		// the file couldn't be opened at start: check again before writing over it, and if it can be read
 		// now, start from what it holds (not from defaults) so nothing saved before is lost
 		if (!canSave) {
@@ -200,8 +208,9 @@ export function setSettings(n: Settings) {
 				} catch {}
 			});
 		}
-		writeJson('settings', current);
-	}, 400);
+		await writeJson('settings', current);
+	};
+	saveTimer = setTimeout(() => save?.(), 400);
 }
 
 export function onSettings(fn: (s: Settings) => void) {

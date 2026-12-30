@@ -1,5 +1,6 @@
 // One in-memory copy of all notes, shared by the Library panel and the settings menu.
 // Saved to disk (a single small JSON file) a moment after the last change.
+import { beforeRestart } from '../../../frontend/suite/flush';
 import { mine } from '../../../frontend/suite/account';
 import { asObject, DEFAULT_SETTINGS, normalizeSettings, Settings, TabId } from '../shared/settings';
 import { normalizeLook, Theme } from '../shared/theme';
@@ -248,6 +249,8 @@ export function flush(): Promise<void> {
 		.then(() => emit('load'));
 	return saving;
 }
+
+beforeRestart(flush);
 
 /** Plain-text copy of every note, for the export file. */
 export function exportText(s: Settings): string {

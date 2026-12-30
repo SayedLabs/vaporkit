@@ -1,5 +1,6 @@
 // Backlog data + settings, kept in memory and saved to <Steam>/millennium-backlog-tracker/*.json.
 // One store shared by the settings page and the Library code (same JS context), so both always agree.
+import { beforeRestart } from '../../../frontend/suite/flush';
 import { accountInUse, mine, whenAccount } from '../../../frontend/suite/account';
 import { DEFAULT_LOOK, Look, normalizeLook, normalizeStatusColors, STATUS_KEYS, StatusColorChoice, StatusKey } from './theme';
 import { SortMode, SORT_IDS } from './list';
@@ -364,20 +365,27 @@ function saveBacklogSoon() {
 	clearTimeout(saveTimer);
 	if (loadFailed) return;
 	saveTries = 0;
+	unsaved = true;
 	saveTimer = setTimeout(saveBacklog, 300);
 }
 
 let saveTries = 0;
+let unsaved = false;
+beforeRestart(() => {
+	clearTimeout(saveTimer);
+	return unsaved && !loadFailed ? saveBacklog() : undefined;
+});
 /** Saves it; when that fails, again after 5 s, 10 s, 20 s... (at most every 5 minutes) until it works. */
 function saveBacklog() {
 	const what = backlog;
 	const done = (ok: unknown) => {
 		saved(ok, 'backlog');
+		if (ok !== false && what === backlog) unsaved = false;
 		if (ok !== false || what !== backlog || loadFailed) return; // (a newer change saves itself)
 		clearTimeout(saveTimer);
 		saveTimer = setTimeout(saveBacklog, Math.min(300000, 5000 * 2 ** saveTries++));
 	};
-	mine(() => backend.blWrite('backlog', JSON.stringify({ v: 1, games: what }))).then(done, () => done(false));
+	return mine(() => backend.blWrite('backlog', JSON.stringify({ v: 1, games: what }))).then(done, () => done(false));
 }
 
 export function setStatus(appid: number, s: Status | undefined, name?: string) {

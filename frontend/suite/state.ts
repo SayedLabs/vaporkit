@@ -1,5 +1,6 @@
 // Which features are on, starting them (each one's code is only loaded when it is on), and the first-run setup.
 import { Engine, Feat, FEATS, FeatKey, SUITE_ENGINES, SuiteEngine } from './registry';
+import { flushWaiting } from './flush';
 import { currentPrice, flushPrice, loadPrice, priceFileExisted, priceLoaded, setPrice } from '../../features/price/frontend/store';
 import { current as factSettings } from '../../features/facts/shared/settings';
 import { guardStart, guardUse } from './guard';
@@ -432,5 +433,5 @@ export async function refreshOld() {
 }
 
 export async function flushAll() {
-	await flushPrice();
+	await Promise.all([flushPrice(), flushWaiting()]);
 }

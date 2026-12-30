@@ -3,6 +3,7 @@
 import { ALL_KINDS, Change, DEFAULTS, HISTORY_HARD_MAX, HISTORY_MAX, isKind, Kind, kindInfo, Motion, normalize, Settings, Tag } from '../shared/settings';
 import { steamName } from '../../../frontend/suite/gamestat';
 import { mainWindowDoc } from '../../../frontend/suite/pulse';
+import { beforeRestart } from '../../../frontend/suite/flush';
 import { isOffline } from '../../../frontend/suite/online';
 
 const W = window as any;
@@ -603,6 +604,7 @@ function saveHistory(now = false): Promise<void> {
 	return Promise.resolve();
 }
 export const flushHistory = () => saveHistory(true);
+beforeRestart(() => (saveTimer ? flushHistory() : undefined));
 
 /** Copy aside what Steam shows now (custom art only), so the change can be undone. undefined = could not (then nothing is changed). */
 async function backupNow(appid: number, kind: Kind): Promise<string | undefined> {
