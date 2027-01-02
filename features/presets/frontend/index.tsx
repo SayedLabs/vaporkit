@@ -165,14 +165,14 @@ const SettingsPage = () => {
 			<Field label="Check afterwards" description="Read your profile again after applying and mark any part Steam didn't change." childrenLayout="inline">
 				<Toggle value={s.verify} onChange={tog('verify')} />
 			</Field>
-			<Field label="Parts on by default" description="You can still change them every time you apply." childrenLayout="below">
+			<Field label="Parts on by default" description="Which parts are already ticked when you apply a preset. You can still change them every time. Profile name and Summary only work for presets that were saved with them (see Saving below)." childrenLayout="below">
 				<Ticks items={PARTS.map((p) => ({ id: p.id, label: p.label, hint: p.hint, on: s.applyParts[p.id] }))} onChange={(id, on) => set({ applyParts: { ...s.applyParts, [id]: on } })} />
 			</Field>
 			<Section title="Saving" />
-			<Field label="Also save profile name" description="New presets keep your profile name and real name too. Off by default: most people change only the look." childrenLayout="inline">
+			<Field label="Also save profile name" description="Puts your profile name and real name into the presets you save from now on. Whether applying a preset changes them is set above, in Parts on by default." childrenLayout="inline">
 				<Toggle value={s.saveName} onChange={tog('saveName')} />
 			</Field>
-			<Field label="Also save summary" description="New presets keep your summary text too. Off by default: most people change only the look." childrenLayout="inline">
+			<Field label="Also save summary" description="Puts your summary text into the presets you save from now on. Whether applying a preset changes it is set above, in Parts on by default." childrenLayout="inline">
 				<Toggle value={s.saveSummary} onChange={tog('saveSummary')} />
 			</Field>
 			<Field label="Card size" childrenLayout="inline">

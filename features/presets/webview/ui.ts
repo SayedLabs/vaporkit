@@ -58,7 +58,9 @@ select.pp-in option{background:var(--sph-bg,#1b2533);color:var(--sph-strong,#fff
 .pp-grid.compact .pp-pv{aspect-ratio:16/9}
 .pp-pv img.bg{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
 .pp-pv::after{content:"";position:absolute;inset:0;background:linear-gradient(to top,rgba(0,0,0,.78),rgba(0,0,0,0) 62%)}
-.pp-who{position:absolute;left:12px;right:12px;bottom:10px;z-index:1;display:flex;align-items:center;gap:12px;min-width:0}
+.pp-art{position:absolute;top:10px;bottom:10px;inset-inline-end:10px;z-index:1;width:32%;height:calc(100% - 20px);object-fit:cover;object-position:top;border-radius:var(--sph-radius-sm,6px);box-shadow:0 2px 12px rgba(0,0,0,.6)}
+.pp-pv.has-art .pp-who{inset-inline-end:calc(32% + 22px)}
+.pp-who{position:absolute;inset-inline-start:12px;inset-inline-end:12px;bottom:10px;z-index:1;display:flex;align-items:center;gap:12px;min-width:0}
 .pp-av{position:relative;display:block;width:46px;height:46px;flex:none}
 .pp-grid.compact .pp-av{width:36px;height:36px}
 .pp-av img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;border-radius:2px}
@@ -85,7 +87,8 @@ select.pp-in option{background:var(--sph-bg,#1b2533);color:var(--sph-strong,#fff
 .pp-dlg{outline:none}
 .pp-dlg.mid{width:min(760px,100%);display:flex;flex-direction:column;overflow:hidden}
 .pp-dlg.mid>header,.pp-dlg.mid>footer{flex:none}
-.pp-dlg.mid>.bd{flex:0 1 auto;min-height:0;overflow:auto}
+.pp-dlg.mid>.bd{flex:0 1 auto;min-height:0;overflow:auto;outline:none}
+.pp-dlg,.pp-dlg .bd,.pp-side .long{overscroll-behavior:contain}
 .pp-parts>.full{grid-column:1/-1}
 .pp-dlg header{display:grid;grid-template-columns:minmax(0,1fr) 32px;align-items:center;gap:10px;padding:16px 18px;border-bottom:1px solid var(--sph-line,rgba(255,255,255,.09))}
 .pp-dlg header h3{margin:0;color:var(--sph-strong,#fff);font-size:16px;font-weight:600;overflow-wrap:anywhere}
@@ -98,8 +101,10 @@ select.pp-in option{background:var(--sph-bg,#1b2533);color:var(--sph-strong,#fff
 .pp-part{display:grid;grid-template-columns:18px minmax(0,1fr) auto;gap:10px;align-items:center;padding:9px 11px;border-radius:var(--sph-radius-sm,6px);background:var(--sph-fill,rgba(255,255,255,.05));border:1px solid transparent;cursor:pointer;user-select:none}
 .pp-part:hover{border-color:var(--sph-line,rgba(255,255,255,.14))}
 .pp-part input{margin:0;width:16px;height:16px;accent-color:var(--sph-accent,#67c1f5);cursor:pointer}
-.pp-part b{display:block;color:var(--sph-strong,#fff);font-weight:500;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.pp-part span{display:block;color:var(--sph-muted,#8f98a0);font-size:11.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.pp-part b{display:block;color:var(--sph-strong,#fff);font-weight:500;overflow-wrap:anywhere}
+.pp-part span{display:block;color:var(--sph-muted,#8f98a0);font-size:11.5px;line-height:1.35;overflow-wrap:break-word}
+.pp-part .pp-st{white-space:nowrap}
+.pp-part.none,.pp-part.none input{cursor:default}
 .pp-part.diff{grid-template-rows:auto 1fr}
 .pp-cmp{grid-column:1/-1;align-self:stretch;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;min-width:0}
 .pp-side{min-width:0;padding:8px;border-radius:var(--sph-radius-sm,6px);background:var(--sph-tile,rgba(0,0,0,.25));border:1px solid transparent}
@@ -188,6 +193,18 @@ interface Dialog {
 	setSub: (t: string) => void;
 }
 
+/** Can something between `from` and `root` (both included) scroll this way? */
+function canScroll(from: Element | null, root: Element, dy: number): boolean {
+	for (let e = from; e; e = e.parentElement) {
+		const room = dy > 0 ? e.scrollHeight - e.clientHeight - e.scrollTop > 1 : e.scrollTop > 0;
+		if (room && /auto|scroll/.test(getComputedStyle(e).overflowY)) return true;
+		if (e === root) break;
+	}
+	return false;
+}
+/** The part of a dialog that scrolls. */
+const scrollerOf = (box: HTMLElement) => [box, ...box.querySelectorAll<HTMLElement>(':scope>.bd')].find((e) => e.scrollHeight - e.clientHeight > 1 && /auto|scroll/.test(getComputedStyle(e).overflowY));
+
 let dlgN = 0;
 /** A dialog over the page. Esc and a click outside close it, unless `locked()` says it's busy. */
 function dialog(title: string, sub: string, wide = false, locked: () => boolean = () => false): Dialog {
@@ -216,6 +233,7 @@ function dialog(title: string, sub: string, wide = false, locked: () => boolean 
 			pop(layer);
 			back.remove();
 			document.removeEventListener('keydown', onTab, true);
+			document.removeEventListener('keydown', onScrollKey);
 			// the list may have been redrawn meanwhile: fall back to the layer below, or the page
 			if (before?.isConnected) before.focus();
 			else (layers.length ? document.querySelector<HTMLElement>('.pp-back:last-of-type [role=dialog]') : document.getElementById('pp-page'))?.focus?.();
@@ -226,6 +244,29 @@ function dialog(title: string, sub: string, wide = false, locked: () => boolean 
 	back.addEventListener('mousedown', (e) => e.target === back && !locked() && layer.close());
 	push(layer);
 	document.body.appendChild(back);
+	// the wheel and the keys scroll this dialog, never the page or the dialog behind it
+	back.addEventListener(
+		'wheel',
+		(e) => {
+			if (e.ctrlKey || !e.deltaY || canScroll(e.target as Element, back, e.deltaY)) return;
+			e.preventDefault();
+			scrollerOf(box)?.scrollBy(0, e.deltaY * (e.deltaMode === 1 ? 32 : e.deltaMode === 2 ? 400 : 1));
+		},
+		{ passive: false },
+	);
+	const onScrollKey = (e: KeyboardEvent) => {
+		if (!back.isConnected) return document.removeEventListener('keydown', onScrollKey);
+		if (e.defaultPrevented || e.ctrlKey || e.altKey || e.metaKey || layers[layers.length - 1] !== layer) return;
+		const at = e.target as HTMLElement;
+		if (at.matches?.('select,textarea,input:not([type=checkbox])') || (e.key === ' ' && at.matches?.('button,input,a'))) return;
+		const s = scrollerOf(box);
+		const screen = (s?.clientHeight ?? 0) * 0.85;
+		const by = ({ ArrowDown: 48, ArrowUp: -48, PageDown: screen, PageUp: -screen, ' ': e.shiftKey ? -screen : screen, Home: -1e6, End: 1e6 } as Record<string, number>)[e.key];
+		if (by === undefined) return;
+		e.preventDefault();
+		s?.scrollBy(0, by);
+	};
+	document.addEventListener('keydown', onScrollKey);
 	// keep Tab inside the dialog, and start inside it
 	box.tabIndex = -1;
 	const onTab = (e: KeyboardEvent) => {
@@ -304,6 +345,7 @@ function menu(anchor: HTMLElement, items: ([string, () => void, boolean?] | '-')
 	m.style.left = `${Math.max(8, Math.min(r.right - w, innerWidth - w - 8))}px`;
 	m.style.top = `${r.bottom + 6 + h > innerHeight ? Math.max(8, r.top - h - 6) : r.bottom + 6}px`;
 	push(layer);
+	m.addEventListener('wheel', (e) => e.preventDefault(), { passive: false });
 	setTimeout(() => {
 		document.addEventListener('mousedown', out, true);
 		addEventListener('scroll', off, true);
@@ -369,6 +411,12 @@ export async function reload(c: Ctx) {
 	c.redraw();
 }
 
+/** The settings as they are now: the page may have been open since before they were changed. */
+async function freshSettings(c: Ctx) {
+	const r = await store.loadSettings();
+	if (r.ok) Object.assign(c, { s: r.s, settingsOk: true });
+}
+
 function sorted(c: Ctx): Preset[] {
 	const l = (c.all ?? []).filter((p) => p.kind === c.tab && (!p.steamId || p.steamId === c.sid));
 	if (c.s.sort === 'name') return l.sort((a, b) => a.name.localeCompare(b.name));
@@ -388,6 +436,59 @@ function preview(p: Preset): HTMLElement {
 <span class="nm"><b dir="auto">${esc(p.name)}</b><span class="sub" dir="auto">${esc(p.persona || '')}</span></span></div>`;
 	pv.querySelectorAll('img').forEach((i) => (i.onerror = () => i.remove()));
 	return pv;
+}
+
+// ---- the artwork on a card: a small still, made once and kept in this page's storage
+const ART_KEY = 'vk-pp-art';
+/** artwork id -> still ('' = Steam shows none, or it failed: not asked again until the page is reloaded) */
+let stills: Map<string, string> | undefined;
+/** preset -> its artwork id */
+const artIds = new Map<string, string>();
+const artKey = (p: Preset) => `${p.id}/${p.savedAt}`;
+function loadStills() {
+	if (stills) return stills;
+	stills = new Map();
+	try {
+		for (const [k, v] of Object.entries(JSON.parse(localStorage.getItem(ART_KEY) ?? '{}'))) if (/^\d+$/.test(k) && typeof v === 'string' && v.startsWith('data:image/')) stills.set(k, v);
+	} catch {}
+	return stills;
+}
+function putArt(pv: HTMLElement, p: Preset) {
+	const src = loadStills().get(artIds.get(artKey(p)) ?? '');
+	if (!src || pv.querySelector('.pp-art')) return;
+	const i = el('img', 'pp-art');
+	i.alt = '';
+	i.src = src;
+	pv.appendChild(i);
+	pv.classList.add('has-art');
+}
+let artRun = 0;
+/** Fill in the artworks of the drawn cards, one after the other (a new drawing of the list takes over). */
+async function fillArt(c: Ctx, cards: [Preset, HTMLElement][]) {
+	const run = ++artRun;
+	const map = loadStills();
+	let added = false;
+	for (const [p, pv] of cards) {
+		if (run !== artRun || !pv.isConnected) break;
+		try {
+			if (!artIds.has(artKey(p))) artIds.set(artKey(p), p.has.showcases ? steam.artOf(await store.showcasesOf(c.sid, p.id)) : '');
+			const id = artIds.get(artKey(p))!;
+			if (!id) continue;
+			if (!map.has(id)) {
+				const s = await steam.artStill(id).catch(() => '');
+				map.set(id, s);
+				added ||= !!s;
+			}
+			putArt(pv, p);
+		} catch {}
+	}
+	if (!added) return;
+	// keep only what some preset still shows
+	const used = new Set((c.all ?? []).map((p) => artIds.get(artKey(p))));
+	const all = (c.all ?? []).every((p) => artIds.has(artKey(p)));
+	try {
+		localStorage.setItem(ART_KEY, JSON.stringify(Object.fromEntries([...map].filter(([k, v]) => v && (!all || used.has(k))))));
+	} catch {}
 }
 
 export function grid(c: Ctx, host: HTMLElement) {
@@ -419,12 +520,15 @@ export function grid(c: Ctx, host: HTMLElement) {
 		return;
 	}
 	const g = el('div', `pp-grid${c.s.cards === 'compact' ? ' compact' : ''}`);
+	const cards: [Preset, HTMLElement][] = [];
 	for (const p of list) {
 		const card = el('div', 'pp-card');
 		card.dataset.id = p.id;
 		// a click on the card itself shows what the preset would change; only the Apply button may apply at once
 		card.classList.add('open');
 		const pv = preview(p);
+		putArt(pv, p);
+		cards.push([p, pv]);
 		pv.tabIndex = 0;
 		pv.title = 'See what it changes';
 		pv.setAttribute('role', 'button');
@@ -457,6 +561,7 @@ export function grid(c: Ctx, host: HTMLElement) {
 		g.appendChild(card);
 	}
 	host.appendChild(g);
+	fillArt(c, cards);
 }
 
 // ---------------------------------------------------------------- actions
@@ -481,6 +586,7 @@ async function saveFlow(c: Ctx, into: Preset | undefined, name: string): Promise
 	busy = true;
 	toast(into ? `Reading your current look for “${into.name}”…` : 'Reading your current look…', false, 30000);
 	try {
+		await freshSettings(c);
 		const cap = await steam.capture(c.sid, { name: c.s.saveName, summary: c.s.saveSummary });
 		const p: Preset = { ...cap.preset, id: into?.id ?? newId(), name: into?.name ?? name, kind: 'user' };
 		// same picture as before: keep the saved copy instead of re-saving it
@@ -729,14 +835,15 @@ function sides(p: Preset, id: PartId, l: steam.Live, sc: [string, string][]): [S
 	}
 }
 
-function compare(p: Preset, id: PartId, l: steam.Live, sc: [string, string][]): HTMLElement {
+function compare(p: Preset, id: PartId, l: steam.Live, sc: [string, string][], missing = false): HTMLElement {
 	const box = el('div', 'pp-cmp');
-	const [a, b] = sides(p, id, l, sc);
+	const [a, held] = sides(p, id, l, sc);
+	const b: Side = missing ? { text: 'Not saved in this preset' } : held;
 	// both sides keep room for a picture when one has it, so they stay level
 	const pics = [a, b].some((s) => 'text' in s && s.img);
 	for (const [label, s, cls] of [
 		['Now', a, ''],
-		['With this preset', b, ' new'],
+		['With this preset', b, missing ? '' : ' new'],
 	] as const) {
 		const side = el('div', `pp-side${cls}`);
 		side.appendChild(el('div', 'k', label));
@@ -785,7 +892,7 @@ export async function applyFlow(c: Ctx, p: Preset, look = false) {
 	let l: steam.Live;
 	let sc: [string, string][];
 	try {
-		[l, sc] = await Promise.all([steam.live(c.sid), p.has.showcases ? store.showcasesOf(c.sid, p.id) : Promise.resolve([] as [string, string][])]);
+		[l, sc] = await Promise.all([steam.live(c.sid), p.has.showcases ? store.showcasesOf(c.sid, p.id) : Promise.resolve([] as [string, string][]), freshSettings(c)]);
 	} catch (e: any) {
 		return failClose(`Could not read your profile: ${e?.message ?? e}`);
 	}
@@ -797,13 +904,28 @@ export async function applyFlow(c: Ctx, p: Preset, look = false) {
 	const parts = el('div', 'pp-parts');
 	const rows = new Map<PartId, HTMLElement>();
 	const boxes = new Map<PartId, HTMLInputElement>();
+	// name and summary always have their place here, also when this preset was saved without them
+	const missing = PARTS.filter((x) => (x.id === 'name' || x.id === 'summary') && !p.has[x.id]);
 	const sameNow = new Map(avail.map((x) => [x.id, steam.same(p, x.id, l, sc)]));
 	// what changes comes first; long ones take a whole line, and so does the last of an odd group: no holes, both sides level
 	const long = (id: PartId) => id === 'showcases' || id === 'summary';
-	const groups = [avail.filter((y) => !sameNow.get(y.id) && !long(y.id)), avail.filter((y) => !sameNow.get(y.id) && long(y.id)), avail.filter((y) => sameNow.get(y.id))];
+	const groups = [avail.filter((y) => !sameNow.get(y.id) && !long(y.id)), avail.filter((y) => !sameNow.get(y.id) && long(y.id)), missing, avail.filter((y) => sameNow.get(y.id))];
 	const full = new Set<PartId>(groups[1].map((y) => y.id));
-	for (const g of [groups[0], groups[2]]) if (g.length % 2) full.add(g[g.length - 1].id);
+	for (const g of [groups[0], groups[2], groups[3]]) if (g.length % 2) full.add(g[g.length - 1].id);
 	for (const x of groups.flat()) {
+		if (missing.includes(x)) {
+			const row = el('div', `pp-part diff none${full.has(x.id) ? ' full' : ''}`, '<input type="checkbox" disabled>');
+			const on = x.id === 'name' ? c.s.saveName : c.s.saveSummary;
+			const how = on
+				? 'This preset was saved without it. Presets you save now include it.'
+				: x.id === 'name'
+					? 'To keep it in presets, turn on “Also save profile name” in the Profile Presets settings.'
+					: 'To keep it in presets, turn on “Also save summary” in the Profile Presets settings.';
+			row.querySelector('input')!.setAttribute('aria-label', x.label);
+			row.append(el('div', '', `<b>${esc(x.label)}</b><span>${esc(how)}</span>`), el('span', 'pp-st', 'Stays as it is'), compare(p, x.id, l, sc, true));
+			parts.appendChild(row);
+			continue;
+		}
 		const isSame = sameNow.get(x.id)!;
 		const row = el('label', `pp-part${full.has(x.id) ? ' full' : ''}`);
 		const box = el('input') as HTMLInputElement;

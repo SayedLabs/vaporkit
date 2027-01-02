@@ -653,6 +653,46 @@ function scSame(want: Showcases, have: Showcases, offered?: Map<string, string>)
 	return true;
 }
 
+/** The artwork a preset shows first: its Featured Artwork showcase (type 22), else the first one of an Artwork showcase (13). '' = none. */
+export function artOf(sc: Showcases): string {
+	const types = scVals(sc, 'profile_showcase[]');
+	const pids = scVals(sc, 'profile_showcase_purchaseid[]');
+	for (const want of ['22', '13'])
+		for (const [i, t] of types.entries()) {
+			if (t !== want) continue;
+			// only showcases that are in a slot: the form also holds settings of ones that aren't shown
+			for (const [k, v] of sc) {
+				const m = k.match(/^rgShowcaseConfig\[(\d+)_(\d*)\]\[\d+\]\[publishedfileid\]$/);
+				if (m && scKey(m[1], m[2]) === scKey(t, pids[i] ?? '') && /^[1-9]\d{0,19}$/.test(v)) return v;
+			}
+		}
+	return '';
+}
+
+/** A small still picture of an artwork (the originals, often GIFs, are several MB). '' when Steam shows none. */
+export async function artStill(id: string, width = 240): Promise<string> {
+	const doc = await fetchDoc(`https://steamcommunity.com/sharedfiles/filedetails/?id=${id}`);
+	const src = doc.getElementById('ActualMedia')?.getAttribute('src') || doc.querySelector('meta[property="og:image"]')?.getAttribute('content') || '';
+	if (!/^https:\/\/([\w-]+\.)+(steamusercontent|steamstatic|akamaihd)\.(com|net)\//.test(src)) return '';
+	const img = new Image();
+	img.crossOrigin = 'anonymous';
+	await new Promise<void>((res, rej) => {
+		const t = setTimeout(() => {
+			img.src = '';
+			rej(new SteamError('The picture took too long'));
+		}, 20000);
+		img.onload = () => (clearTimeout(t), res());
+		img.onerror = () => (clearTimeout(t), rej(new SteamError('The picture could not be loaded')));
+		img.src = src;
+	});
+	if (!img.naturalWidth) return '';
+	const cv = document.createElement('canvas');
+	cv.width = Math.min(width, img.naturalWidth);
+	cv.height = Math.max(1, Math.min(600, Math.round((img.naturalHeight * cv.width) / img.naturalWidth)));
+	cv.getContext('2d')!.drawImage(img, 0, 0, cv.width, (img.naturalHeight * cv.width) / img.naturalWidth);
+	return cv.toDataURL('image/webp', 0.82);
+}
+
 export interface ScSlot {
 	/** showcase type now and after applying ('0' or '' = empty slot) */
 	now: string;
