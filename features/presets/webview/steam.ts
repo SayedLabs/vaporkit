@@ -333,8 +333,10 @@ function readShowcases(doc: Document): Showcases {
 	const sels = [...doc.querySelectorAll<HTMLSelectElement>('select[name="profile_showcase[]"]')];
 	const pids = [...doc.querySelectorAll<HTMLInputElement>('input[name="profile_showcase_purchaseid[]"]')];
 	sels.forEach((sel, i) => {
-		const type = sel.querySelector('option[selected]')?.getAttribute('value') ?? sel.value;
-		const pid = (doc.getElementById(`showcase_${i}_purchaseid`) as HTMLInputElement | null)?.value ?? pids[i]?.value;
+		const opt = sel.querySelector('option[selected]');
+		const type = opt?.getAttribute('value') ?? sel.value;
+		// the purchase id is on the chosen option; the hidden field is empty until Steam's own script fills it from there
+		const pid = opt?.getAttribute('data-purchaseid') ?? (doc.getElementById(`showcase_${i}_purchaseid`) as HTMLInputElement | null)?.value ?? pids[i]?.value;
 		if (pid === undefined) throw new SteamError('Could not read your showcase slots');
 		pairs.push(['profile_showcase[]', type], ['profile_showcase_purchaseid[]', pid]);
 	});
@@ -551,6 +553,31 @@ function scRenames(want: Showcases, wp: string[], hp: string[]): Map<string, str
 	return map;
 }
 /**
+ * Presets saved up to 1.6.0 lost the purchase ids. Steam allows the free showcase of a type only once, so a second free
+ * one of the same type was a bought one: it gets the id of one Steam offers and the preset doesn't use yet.
+ */
+function scHeal(want: Showcases, offered?: Map<string, string>): Showcases {
+	if (!offered) return want;
+	const wt = scVals(want, 'profile_showcase[]');
+	const wp = scVals(want, 'profile_showcase_purchaseid[]');
+	const used = new Set(wt.map((t, i) => scKey(t, wp[i] ?? '')));
+	const free = new Set<string>();
+	let i = 0;
+	return want.map(([k, v]): [string, string] => {
+		if (k !== 'profile_showcase_purchaseid[]') return [k, v];
+		const t = wt[i++] ?? '';
+		if (!noPid(v) || !t || t === '0') return [k, v];
+		if (!free.has(t)) {
+			free.add(t);
+			return [k, v];
+		}
+		const key = [...offered.keys()].find((x) => x.startsWith(`${t}_`) && x !== `${t}_` && !used.has(x));
+		if (!key) return [k, v];
+		used.add(key);
+		return [k, key.slice(t.length + 1)];
+	});
+}
+/**
  * The showcase form to send: the slots the profile has right now (never fewer, each with its own purchase id), with
  * the preset's showcase type in the slots the preset holds. A live slot the preset doesn't hold stays as it is, with
  * its own fields; a slot only the preset holds (it was saved on another account, or with more slots) is left out.
@@ -558,6 +585,7 @@ function scRenames(want: Showcases, wp: string[], hp: string[]): Map<string, str
  * the slot, so one that Steam still offers goes with the id it was saved with (a bought one stays the bought one).
  */
 function scForm(want: Showcases, have: Showcases, offered?: Map<string, string>): Showcases {
+	want = scHeal(want, offered);
 	const wt = scVals(want, 'profile_showcase[]');
 	const ht = scVals(have, 'profile_showcase[]');
 	const wp = scVals(want, 'profile_showcase_purchaseid[]').slice(0, wt.length);
