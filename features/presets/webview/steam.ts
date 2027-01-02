@@ -377,7 +377,7 @@ export interface Captured {
 }
 
 /** The current look of your profile, as a preset (not saved yet). */
-export async function capture(sid: string, opts: { text: boolean }, l?: Live): Promise<Captured> {
+export async function capture(sid: string, opts: { name: boolean; summary: boolean }, l?: Live): Promise<Captured> {
 	const [eq, ed] = l ? [l.eq, { edit: l.edit, badges: l.badges, showcases: l.showcases }] : await Promise.all([equipped(sid), editData(sid)]);
 	const e = ed.edit ?? {};
 	const hash = String(e.strAvatarHash ?? '').toLowerCase();
@@ -401,10 +401,14 @@ export async function capture(sid: string, opts: { text: boolean }, l?: Live): P
 		avatarHash: /^[0-9a-f]{40}$/.test(hash) ? hash : '',
 		badge: { badgeid: normBadge(fav.badgeid), communityitemid: normBadge(fav.communityitemid) },
 	};
-	if (opts.text) {
-		has.text = true;
-		preset.text = { persona: String(e.strPersonaName ?? ''), real: String(e.strRealName ?? ''), summary: String(e.strSummary ?? '') };
-	}
+	if (opts.name) has.name = true;
+	if (opts.summary) has.summary = true;
+	if (opts.name || opts.summary)
+		preset.text = {
+			persona: opts.name ? String(e.strPersonaName ?? '') : '',
+			real: opts.name ? String(e.strRealName ?? '') : '',
+			summary: opts.summary ? String(e.strSummary ?? '') : '',
+		};
 	let avatar = '';
 	// the picture is kept even under an animated avatar, so it can come back later
 	if (preset.avatarHash) avatar = await avatarB64(preset.avatarHash).catch(() => '');
@@ -603,8 +607,10 @@ export function same(p: Preset, part: PartId, l: Live, sc?: Showcases): boolean 
 			return `${p.badge?.badgeid ?? ''}/${p.badge?.communityitemid ?? ''}` === liveBadge(l);
 		case 'showcases':
 			return !!sc && sc.length > 0 && scSame(sc, l.showcases);
-		case 'text':
-			return !!p.text && p.text.persona === String(l.edit?.strPersonaName ?? '') && p.text.real === String(l.edit?.strRealName ?? '') && p.text.summary === String(l.edit?.strSummary ?? '');
+		case 'name':
+			return !!p.text && p.text.persona === String(l.edit?.strPersonaName ?? '') && p.text.real === String(l.edit?.strRealName ?? '');
+		case 'summary':
+			return !!p.text && p.text.summary === String(l.edit?.strSummary ?? '');
 		default:
 			return false;
 	}
@@ -714,20 +720,22 @@ export async function apply(a: ApplyInput, report: (part: PartId, state: StepSta
 		for (const [k, v] of scForm(showcases, l.showcases)) body.append(k, v);
 		await postEdit(sid, body);
 	});
-	await run('text', async () => {
+	// name and summary are one form at Steam, so both go in one request: with two, the second could read the editor
+	// before Steam shows the first change, and send the old text back over it
+	const sendText = async (name: boolean, summary: boolean) => {
 		if (!p.text) throw new SteamError('This preset has no name or summary saved');
-		// read the editor again just before: the custom URL and location are sent back exactly as they are now
+		// read the editor again just before: everything not chosen is sent back exactly as it is now
 		const e = (await editData(sid)).edit ?? {};
 		const loc = e.LocationData;
 		if (!('strCustomURL' in e) || !loc || typeof loc !== 'object') throw new SteamError('Could not read your custom URL and location, so nothing was sent (they would be lost)');
+		if ((!name && !('strPersonaName' in e && 'strRealName' in e)) || (!summary && !('strSummary' in e))) throw new SteamError('Could not read your current name and summary, so nothing was sent (they would be lost)');
 		const body = new URLSearchParams();
 		body.append('sessionID', sessionId());
 		body.append('type', 'profileSave');
 		body.append('json', '1');
-		body.append('personaName', p.text.persona || String(e.strPersonaName ?? ''));
-		body.append('real_name', p.text.real);
-		body.append('summary', p.text.summary);
-		// everything else stays exactly as it is now
+		body.append('personaName', (name && p.text.persona) || String(e.strPersonaName ?? ''));
+		body.append('real_name', name ? p.text.real : String(e.strRealName ?? ''));
+		body.append('summary', summary ? p.text.summary : String(e.strSummary ?? ''));
 		body.append('customURL', String(e.strCustomURL ?? ''));
 		body.append('country', String(loc.locCountryCode ?? ''));
 		body.append('state', String(loc.locStateCode ?? ''));
@@ -735,7 +743,19 @@ export async function apply(a: ApplyInput, report: (part: PartId, state: StepSta
 		const hide = e.ProfilePreferences?.hide_profile_awards;
 		if (hide !== undefined && hide !== null) body.append('hide_profile_awards', String(Number(hide) ? 1 : 0));
 		await postEdit(sid, body);
-	});
+	};
+	const textParts = (['name', 'summary'] as const).filter((x) => parts.includes(x));
+	const todo = textParts.filter((x) => !same(p, x, l));
+	for (const x of textParts) report(x, todo.includes(x) ? 'run' : 'same');
+	if (todo.length) {
+		try {
+			await sendText(todo.includes('name'), todo.includes('summary'));
+			for (const x of todo) report(x, 'ok');
+		} catch (e: any) {
+			for (const x of todo) report(x, 'fail', String(e?.message ?? e));
+		}
+		await sleep(250);
+	}
 	return out;
 }
 

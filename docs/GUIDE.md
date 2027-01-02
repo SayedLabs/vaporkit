@@ -114,7 +114,7 @@ Small changes to Steam, each with its own switch. Anything that hides a part of 
 
 ## Profile Presets
 
-Save the whole look of your Steam profile and switch between looks in one click: game profile, colour theme, background, mini profile, avatar frame, avatar (picture or animated), favourite badge, showcases, and (optionally) name & summary.
+Save the whole look of your Steam profile and switch between looks in one click: game profile, colour theme, background, mini profile, avatar frame, avatar (picture or animated), favourite badge, showcases, and (optionally) your profile name and your summary, each with its own switch.
 
 - Open your profile editor: **Profile Presets** is in its menu under Privacy Settings. Your profile page also gets a **Presets** button. Nothing of it runs on anyone else's profile.
 - **Apply** shows each part with "Same as now" or "Will change"; tick what to change. Your current look is kept as an automatic backup first, and Steam is checked afterwards.

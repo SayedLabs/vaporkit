@@ -169,8 +169,11 @@ const SettingsPage = () => {
 				<Ticks items={PARTS.map((p) => ({ id: p.id, label: p.label, hint: p.hint, on: s.applyParts[p.id] }))} onChange={(id, on) => set({ applyParts: { ...s.applyParts, [id]: on } })} />
 			</Field>
 			<Section title="Saving" />
-			<Field label="Also save name & summary" description="New presets keep your profile name, real name and summary text too. Off by default: most people change only the look." childrenLayout="inline">
-				<Toggle value={s.saveText} onChange={tog('saveText')} />
+			<Field label="Also save profile name" description="New presets keep your profile name and real name too. Off by default: most people change only the look." childrenLayout="inline">
+				<Toggle value={s.saveName} onChange={tog('saveName')} />
+			</Field>
+			<Field label="Also save summary" description="New presets keep your summary text too. Off by default: most people change only the look." childrenLayout="inline">
+				<Toggle value={s.saveSummary} onChange={tog('saveSummary')} />
 			</Field>
 			<Field label="Card size" childrenLayout="inline">
 				<Dropdown

@@ -64,7 +64,8 @@ export async function exportFile(sid: string, p: Preset): Promise<string> {
 	const [avatar, sc] = await Promise.all([avatarOf(sid, p.id), showcasesOf(sid, p.id)]).catch(() => [undefined, undefined]);
 	if (avatar === undefined || !sc) return '';
 	const has = { ...p.has };
-	delete has.text;
+	delete has.name;
+	delete has.summary;
 	const file = { ...p, steamId: '', persona: '', text: undefined as unknown, has, avatarData: avatar || undefined, showcases: sc.length ? sc : undefined };
 	const ascii = p.name.replace(/[^\w-]/g, '');
 	const r = await be.ppExport(ascii || `preset-${p.id}`, JSON.stringify(file)).catch(() => '');
@@ -86,7 +87,8 @@ export function fromExport(text: string, sid: string): { preset: Preset; avatar:
 	const showcases = cleanShowcases(raw?.showcases);
 	const preset: Preset = { ...p, id: newId(), kind: 'user', steamId: sid, savedAt: Date.now(), has: { ...p.has, showcases: showcases.length > 0 } };
 	// the profile's name, real name and summary never travel in a shared file (text typed inside showcases does)
-	delete preset.has.text;
+	delete preset.has.name;
+	delete preset.has.summary;
 	delete (preset as any).text;
 	// a picture-less upload can't be applied: then the avatar part is left out
 	if (preset.has.avatar && !preset.animAvatar && !avatar) delete preset.has.avatar;

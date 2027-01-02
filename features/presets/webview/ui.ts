@@ -448,7 +448,7 @@ async function saveFlow(c: Ctx, into: Preset | undefined, name: string): Promise
 	busy = true;
 	toast(into ? `Reading your current look for “${into.name}”…` : 'Reading your current look…', false, 30000);
 	try {
-		const cap = await steam.capture(c.sid, { text: c.s.saveText });
+		const cap = await steam.capture(c.sid, { name: c.s.saveName, summary: c.s.saveSummary });
 		const p: Preset = { ...cap.preset, id: into?.id ?? newId(), name: into?.name ?? name, kind: 'user' };
 		// same picture as before: keep the saved copy instead of re-saving it
 		// (only when that saved copy really exists: a picture preset that held the avatar part)
@@ -761,7 +761,7 @@ export async function applyFlow(c: Ctx, p: Preset) {
 			if (Date.now() - l.at > 60000 || backup) l = await steam.live(c.sid);
 			if (backup) {
 				d.setTitle('Keeping a backup…');
-				const cur = await steam.capture(c.sid, { text: chosen.includes('text') }, l);
+				const cur = await steam.capture(c.sid, { name: chosen.includes('name'), summary: chosen.includes('summary') }, l);
 				if (chosen.includes('avatar') && cur.pictureMissing) throw new Error("your current avatar picture couldn't be downloaded for the backup");
 				// showcases that couldn't be read: the backup simply holds none (has.showcases is off, so it never offers
 				// them), and the Showcases step below refuses to send anything in that state, so none can be lost

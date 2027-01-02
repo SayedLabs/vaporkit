@@ -1,7 +1,7 @@
 // Profile Presets: what a saved look is, and its settings. Shared by the profile page and the settings window.
 
 /** The parts of a profile a preset can hold, in the order they are applied. */
-export type PartId = 'gameProfile' | 'theme' | 'background' | 'miniProfile' | 'frame' | 'avatar' | 'badge' | 'showcases' | 'text';
+export type PartId = 'gameProfile' | 'theme' | 'background' | 'miniProfile' | 'frame' | 'avatar' | 'badge' | 'showcases' | 'name' | 'summary';
 
 export const PARTS: { id: PartId; label: string; hint: string }[] = [
 	{ id: 'gameProfile', label: 'Game profile', hint: 'A full game theme from the Points Shop' },
@@ -12,7 +12,8 @@ export const PARTS: { id: PartId; label: string; hint: string }[] = [
 	{ id: 'avatar', label: 'Avatar', hint: 'Your picture, or an animated avatar' },
 	{ id: 'badge', label: 'Featured badge', hint: 'The badge shown next to your level' },
 	{ id: 'showcases', label: 'Showcases', hint: 'Which showcases you show and what is in them' },
-	{ id: 'text', label: 'Name & summary', hint: 'Profile name, real name and summary text' },
+	{ id: 'name', label: 'Profile name', hint: 'Profile name and real name' },
+	{ id: 'summary', label: 'Summary', hint: 'The text about you on your profile' },
 ];
 
 /** One Points Shop item as it was equipped when the preset was saved (only what is needed to show and apply it). */
@@ -52,6 +53,7 @@ export interface Preset {
 	badge?: { badgeid: string; communityitemid: string };
 	/** how many showcases (the form fields themselves are kept beside the preset) */
 	showcaseCount?: number;
+	/** persona and real belong to the part 'name', summary to 'summary'; a part that isn't held is '' here */
 	text?: { persona: string; real: string; summary: string };
 	/** set on presets brought in from the older Profile Presets plugin */
 	from?: string;
@@ -124,8 +126,10 @@ export interface PpSettings {
 	askFirst: boolean;
 	/** check afterwards that Steam really changed each part */
 	verify: boolean;
-	/** also save the profile name and summary in new presets */
-	saveText: boolean;
+	/** also save the profile name and real name in new presets */
+	saveName: boolean;
+	/** also save the summary in new presets */
+	saveSummary: boolean;
 	/** grid card size */
 	cards: 'large' | 'compact';
 	/** order of the list */
@@ -141,7 +145,8 @@ export const DEFAULT_PARTS: Record<PartId, boolean> = {
 	avatar: true,
 	badge: true,
 	showcases: true,
-	text: false,
+	name: false,
+	summary: false,
 };
 
 export const DEFAULT_PP: PpSettings = {
@@ -153,7 +158,8 @@ export const DEFAULT_PP: PpSettings = {
 	keepBackups: 5,
 	askFirst: true,
 	verify: true,
-	saveText: false,
+	saveName: false,
+	saveSummary: false,
 	cards: 'large',
 	sort: 'recent',
 };
@@ -163,6 +169,8 @@ export const KEEP_CHOICES = [1, 3, 5, 10, 20];
 export function normalizePp(raw: any): PpSettings {
 	const r = raw && typeof raw === 'object' ? raw : {};
 	const parts = { ...DEFAULT_PARTS };
+	// up to 1.6.0 name and summary were one part, 'text': its setting counts for both until each has its own
+	if (typeof r.applyParts?.text === 'boolean') parts.name = parts.summary = r.applyParts.text;
 	if (r.applyParts && typeof r.applyParts === 'object') for (const p of PARTS) if (typeof r.applyParts[p.id] === 'boolean') parts[p.id] = r.applyParts[p.id];
 	const keep = Number(r.keepBackups);
 	return {
@@ -174,7 +182,8 @@ export function normalizePp(raw: any): PpSettings {
 		keepBackups: KEEP_CHOICES.includes(keep) ? keep : DEFAULT_PP.keepBackups,
 		askFirst: r.askFirst !== false,
 		verify: r.verify !== false,
-		saveText: r.saveText === true,
+		saveName: (r.saveName ?? r.saveText) === true,
+		saveSummary: (r.saveSummary ?? r.saveText) === true,
 		cards: r.cards === 'compact' ? 'compact' : 'large',
 		sort: r.sort === 'name' || r.sort === 'oldest' ? r.sort : 'recent',
 	};
@@ -220,6 +229,8 @@ export function normalizePreset(raw: any): Preset | undefined {
 	if (!/^[\w-]{1,40}$/.test(id)) return undefined;
 	const has: Preset['has'] = {};
 	if (raw.has && typeof raw.has === 'object') for (const p of PARTS) if (raw.has[p.id] === true) has[p.id] = true;
+	// saved up to 1.6.0, when name and summary were one part
+	if (raw.has?.text === true) has.name = has.summary = true;
 	const p: Preset = {
 		v: 2,
 		id,
@@ -241,8 +252,15 @@ export function normalizePreset(raw: any): Preset | undefined {
 	}
 	if (has.badge) p.badge = { badgeid: normBadge(raw.badge?.badgeid), communityitemid: normBadge(raw.badge?.communityitemid) };
 	if (has.showcases) p.showcaseCount = Math.max(0, Math.min(50, Math.floor(Number(raw.showcaseCount) || 0)));
-	if (has.text && raw.text && typeof raw.text === 'object') p.text = { persona: str(raw.text.persona).slice(0, 64), real: str(raw.text.real).slice(0, 64), summary: str(raw.text.summary).slice(0, 20000) };
-	else delete has.text;
+	if (!raw.text || typeof raw.text !== 'object') {
+		delete has.name;
+		delete has.summary;
+	} else if (has.name || has.summary)
+		p.text = {
+			persona: has.name ? str(raw.text.persona).slice(0, 64) : '',
+			real: has.name ? str(raw.text.real).slice(0, 64) : '',
+			summary: has.summary ? str(raw.text.summary).slice(0, 20000) : '',
+		};
 	if (raw.from) p.from = cleanName(raw.from);
 	return p;
 }
@@ -258,7 +276,8 @@ export function describe(p: Preset): string {
 	if (p.has.miniProfile && p.miniProfile) out.push('Mini profile');
 	const n = p.showcaseCount ?? 0;
 	if (p.has.showcases && n) out.push(`${n} showcase${n > 1 ? 's' : ''}`);
-	if (p.has.text) out.push('Name & summary');
+	if (p.has.name) out.push('Profile name');
+	if (p.has.summary) out.push('Summary');
 	return out.join(' · ') || 'Default look';
 }
 
