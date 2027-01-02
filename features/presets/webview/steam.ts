@@ -628,7 +628,8 @@ function scForm(want: Showcases, have: Showcases, offered?: Map<string, string>)
 }
 /**
  * Showcases compared the way Steam sees them: what would be sent (see scForm) has the same slots in order, and every
- * field of it has the same value live (the live page may hold more fields, e.g. of showcase types not used).
+ * field of a showcase that is shown has the same value live. The form also holds settings of showcases that aren't shown:
+ * Steam ignores those, so they don't count.
  */
 function scSame(want: Showcases, have: Showcases, offered?: Map<string, string>): boolean {
 	if (!have.some(([k]) => k === 'profile_showcase[]')) return false;
@@ -642,7 +643,13 @@ function scSame(want: Showcases, have: Showcases, offered?: Map<string, string>)
 		return m;
 	};
 	const live = group(have);
-	for (const [k, vals] of group(sent)) if (JSON.stringify(vals) !== JSON.stringify(live.get(k) ?? [])) return false;
+	const pids = scVals(sent, 'profile_showcase_purchaseid[]');
+	const shown = new Set(scVals(sent, 'profile_showcase[]').map((t, i) => scGroup(t, pids[i] ?? '')));
+	for (const [k, vals] of group(sent)) {
+		const m = k.match(/^(?:rgShowcaseConfig\[|profile_showcase_style_)(\d+)_(\d*)/);
+		if (m && !shown.has(scGroup(m[1], m[2]))) continue;
+		if (JSON.stringify(vals) !== JSON.stringify(live.get(k) ?? [])) return false;
+	}
 	return true;
 }
 
