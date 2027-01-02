@@ -554,12 +554,15 @@ function scRenames(want: Showcases, wp: string[], hp: string[]): Map<string, str
  * The showcase form to send: the slots the profile has right now (never fewer, each with its own purchase id), with
  * the preset's showcase type in the slots the preset holds. A live slot the preset doesn't hold stays as it is, with
  * its own fields; a slot only the preset holds (it was saved on another account, or with more slots) is left out.
+ * `offered`: the showcases Steam's editor lists (by scKey). There the purchase id belongs to the showcase chosen, not to
+ * the slot, so one that Steam still offers goes with the id it was saved with (a bought one stays the bought one).
  */
-function scForm(want: Showcases, have: Showcases): Showcases {
+function scForm(want: Showcases, have: Showcases, offered?: Map<string, string>): Showcases {
 	const wt = scVals(want, 'profile_showcase[]');
 	const ht = scVals(have, 'profile_showcase[]');
-	const hp = scVals(have, 'profile_showcase_purchaseid[]');
-	const renames = scRenames(want, scVals(want, 'profile_showcase_purchaseid[]').slice(0, wt.length), hp);
+	const wp = scVals(want, 'profile_showcase_purchaseid[]').slice(0, wt.length);
+	const hp = scVals(have, 'profile_showcase_purchaseid[]').map((pid, i) => (i < wt.length && offered?.has(scKey(wt[i], wp[i] ?? '')) ? (wp[i] ?? '') : pid));
+	const renames = scRenames(want, wp, hp);
 	const renamed = (k: string) => (renames.size ? k.replace(SC_FIELD, (all, head: string, pid: string) => (renames.has(pid) ? head + renames.get(pid) : all)) : k);
 	const out: Showcases = [];
 	const used = new Set<string>();
@@ -590,10 +593,11 @@ function scForm(want: Showcases, have: Showcases): Showcases {
  * Showcases compared the way Steam sees them: what would be sent (see scForm) has the same slots in order, and every
  * field of it has the same value live (the live page may hold more fields, e.g. of showcase types not used).
  */
-function scSame(want: Showcases, have: Showcases): boolean {
+function scSame(want: Showcases, have: Showcases, offered?: Map<string, string>): boolean {
 	if (!have.some(([k]) => k === 'profile_showcase[]')) return false;
-	const sent = scForm(want, have);
-	const slots = (sc: Showcases) => JSON.stringify(sc.filter(([k]) => isSlot(k)));
+	const sent = scForm(want, have, offered);
+	// '' and '0' both mean a free slot
+	const slots = (sc: Showcases) => JSON.stringify(sc.filter(([k]) => isSlot(k)).map(([k, v]) => (k === 'profile_showcase_purchaseid[]' && noPid(v) ? [k, ''] : [k, v])));
 	if (slots(sent) !== slots(have)) return false;
 	const group = (sc: Showcases) => {
 		const m = new Map<string, string[]>();
@@ -609,15 +613,17 @@ export interface ScSlot {
 	/** showcase type now and after applying ('0' or '' = empty slot) */
 	now: string;
 	then: string;
-	/** the slot's purchase id ('' or '0' = a free slot) */
+	/** their purchase ids ('' or '0' = a free one) */
+	nowPid: string;
 	pid: string;
 	changed: boolean;
 }
 /** What applying the preset's showcases does to each slot of the profile, compared the way scSame does. */
-export function scDiff(want: Showcases, have: Showcases): ScSlot[] {
-	const sent = scForm(want, have);
+export function scDiff(want: Showcases, have: Showcases, offered?: Map<string, string>): ScSlot[] {
+	const sent = scForm(want, have, offered);
 	const then = scVals(sent, 'profile_showcase[]');
-	const pids = scVals(have, 'profile_showcase_purchaseid[]');
+	const hp = scVals(have, 'profile_showcase_purchaseid[]');
+	const pids = scVals(sent, 'profile_showcase_purchaseid[]');
 	const fields = (sc: Showcases, g: string) => {
 		const m = new Map<string, string>();
 		for (const [k, v] of sc) {
@@ -630,7 +636,7 @@ export function scDiff(want: Showcases, have: Showcases): ScSlot[] {
 		const t = then[i] ?? now;
 		const g = scGroup(t, pids[i] ?? '');
 		const live = fields(have, g);
-		return { now, then: t, pid: pids[i] ?? '', changed: now !== t || [...fields(sent, g)].some(([k, v]) => live.get(k) !== v) };
+		return { now, then: t, nowPid: hp[i] ?? '', pid: pids[i] ?? '', changed: scKey(now, hp[i] ?? '') !== g || [...fields(sent, g)].some(([k, v]) => live.get(k) !== v) };
 	});
 }
 
@@ -673,7 +679,7 @@ export function same(p: Preset, part: PartId, l: Live, sc?: Showcases): boolean 
 		case 'badge':
 			return `${p.badge?.badgeid ?? ''}/${p.badge?.communityitemid ?? ''}` === liveBadge(l);
 		case 'showcases':
-			return !!sc && sc.length > 0 && scSame(sc, l.showcases);
+			return !!sc && sc.length > 0 && scSame(sc, l.showcases, l.scNames);
 		case 'name':
 			return !!p.text && p.text.persona === String(l.edit?.strPersonaName ?? '') && p.text.real === String(l.edit?.strRealName ?? '');
 		case 'summary':
@@ -784,7 +790,7 @@ export async function apply(a: ApplyInput, report: (part: PartId, state: StepSta
 		body.append('json', '1');
 		const hide = l.edit?.ProfilePreferences?.hide_profile_awards;
 		if (hide !== undefined && hide !== null) body.append('hide_profile_awards', String(Number(hide) ? 1 : 0));
-		for (const [k, v] of scForm(showcases, l.showcases)) body.append(k, v);
+		for (const [k, v] of scForm(showcases, l.showcases, l.scNames)) body.append(k, v);
 		await postEdit(sid, body);
 	});
 	// name and summary are one form at Steam, so both go in one request: with two, the second could read the editor

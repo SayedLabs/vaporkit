@@ -712,13 +712,13 @@ function sides(p: Preset, id: PartId, l: steam.Live, sc: [string, string][]): [S
 			return [bd(l.badges?.FavoriteBadge), bd(p.badge)];
 		}
 		case 'showcases': {
-			const d = steam.scDiff(sc, l.showcases);
+			const d = steam.scDiff(sc, l.showcases, l.scNames);
 			const line = (t: string, pid: string, mark: boolean) => {
 				const empty = !t || t === '0';
 				const n = l.scNames.get(steam.scKey(t, pid)) ?? l.scNames.get(steam.scKey(t, ''));
 				return { text: empty ? 'Empty' : (n ?? 'Showcase'), own: !empty && !!n, mark };
 			};
-			return [{ lines: d.map((x) => line(x.now, x.pid, false)) }, { lines: d.map((x) => line(x.then, x.pid, x.changed)) }];
+			return [{ lines: d.map((x) => line(x.now, x.nowPid, false)) }, { lines: d.map((x) => line(x.then, x.pid, x.changed)) }];
 		}
 		case 'name': {
 			const both = (a: string, b: string) => words([a, b].filter(Boolean).join('\n'), true);
