@@ -82,6 +82,7 @@ select.pp-in option{background:var(--sph-bg,#1b2533);color:var(--sph-strong,#fff
 .pp-back{position:fixed;inset:0;z-index:100000;background:rgba(0,0,0,.62);display:flex;align-items:center;justify-content:center;padding:20px}
 .pp-dlg{width:min(620px,100%);max-height:calc(100vh - 40px);overflow:auto;border-radius:max(var(--sph-radius,8px),6px);background:var(--sph-page,#0f1620);border:1px solid var(--sph-line,rgba(255,255,255,.1));box-shadow:0 24px 70px rgba(0,0,0,.7)}
 .pp-dlg.wide{width:min(980px,100%)}
+.pp-dlg.mid{width:min(760px,100%)}
 .pp-dlg header{display:grid;grid-template-columns:minmax(0,1fr) 32px;align-items:center;gap:10px;padding:16px 18px;border-bottom:1px solid var(--sph-line,rgba(255,255,255,.09))}
 .pp-dlg header h3{margin:0;color:var(--sph-strong,#fff);font-size:16px;font-weight:600;overflow-wrap:anywhere}
 .pp-dlg header p{margin:2px 0 0;color:var(--sph-muted,#8f98a0);font-size:12px}
@@ -96,6 +97,20 @@ select.pp-in option{background:var(--sph-bg,#1b2533);color:var(--sph-strong,#fff
 .pp-part input{margin:0;width:16px;height:16px;accent-color:var(--sph-accent,#67c1f5);cursor:pointer}
 .pp-part b{display:block;color:var(--sph-strong,#fff);font-weight:500;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .pp-part span{display:block;color:var(--sph-muted,#8f98a0);font-size:11.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.pp-part.diff{grid-template-rows:auto 1fr}
+.pp-cmp{grid-column:1/-1;align-self:stretch;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;min-width:0}
+.pp-side{min-width:0;padding:8px;border-radius:var(--sph-radius-sm,6px);background:var(--sph-tile,rgba(0,0,0,.25));border:1px solid transparent}
+.pp-side.new{border-color:var(--sph-accent,#67c1f5)}
+.pp-side .k{margin-bottom:6px;color:var(--sph-muted,#8f98a0);font-size:11px}
+.pp-side .pic{display:flex;align-items:center;justify-content:center;height:64px;margin-bottom:6px;border-radius:4px;overflow:hidden;background:var(--sph-fill,rgba(255,255,255,.05))}
+.pp-side .pic img{width:100%;height:100%;object-fit:cover}
+.pp-side .pic.fit img{object-fit:contain}
+.pp-side .t{color:var(--sph-text,#c6d4df);font-size:12px;line-height:1.4;overflow-wrap:anywhere}
+.pp-side .long{white-space:pre-wrap;max-height:150px;overflow:auto;user-select:text}
+.pp-side .off{color:var(--sph-muted,#8f98a0)}
+.pp-side .mark{color:var(--sph-accent,#67c1f5)}
+.pp-card.open .pp-pv,.pp-card.open .pp-meta{cursor:pointer}
+.pp-pv:focus-visible{outline:2px solid var(--sph-accent,#67c1f5);outline-offset:-2px}
 .pp-st{font-size:11px;padding:1px 8px;border-radius:999px;background:var(--sph-fill,rgba(255,255,255,.07));color:var(--sph-muted,#8f98a0);white-space:nowrap}
 .pp-st.chg{background:var(--sph-accent-soft,rgba(103,193,245,.16));color:var(--sph-accent,#67c1f5)}
 .pp-st.ok{background:color-mix(in srgb,var(--sph-good,#6dd36d) 16%,transparent);color:var(--sph-good,#6dd36d)}
@@ -402,7 +417,20 @@ export function grid(c: Ctx, host: HTMLElement) {
 	for (const p of list) {
 		const card = el('div', 'pp-card');
 		card.dataset.id = p.id;
-		card.appendChild(preview(p));
+		// a click on the card itself shows what the preset would change; only the Apply button may apply at once
+		card.classList.add('open');
+		const pv = preview(p);
+		pv.tabIndex = 0;
+		pv.title = 'See what it changes';
+		pv.setAttribute('role', 'button');
+		pv.setAttribute('aria-label', `See what “${p.name}” changes`);
+		pv.onkeydown = (e) => {
+			if (e.key !== 'Enter' && e.key !== ' ') return;
+			e.preventDefault();
+			applyFlow(c, p, true);
+		};
+		card.addEventListener('click', (e) => !(e.target as HTMLElement).closest('button') && applyFlow(c, p, true));
+		card.appendChild(pv);
 		card.appendChild(el('div', 'pp-meta', `${esc(describe(p))}<br>Saved ${esc(when(p.savedAt))}`));
 		const row = el('div', 'pp-row');
 		const go = el('button', 'pp-btn pri', 'Apply');
@@ -520,7 +548,7 @@ function renameFlow(c: Ctx, p: Preset) {
 		toast(done ? 'Renamed.' : 'Could not rename it.', !done);
 	};
 	ok.onclick = go;
-	inp.onkeydown = (e) => e.key === 'Enter' && !e.isComposing && go();
+	inp.addEventListener('keydown', (e) => e.key === 'Enter' && !e.isComposing && go());
 	setTimeout(() => inp.select());
 }
 
@@ -644,12 +672,102 @@ async function bringInNow(c: Ctx, list: store.OldPreset[], pics: Map<string, any
 	return n;
 }
 
-/** Apply a preset: choose the parts, keep a backup, apply step by step, check, done. */
-export async function applyFlow(c: Ctx, p: Preset) {
+/** One side of a comparison: a picture and/or lines of text. Names and your own text are never translated. */
+type Side = { img?: string; fit?: boolean; text: string; own?: boolean; long?: boolean } | { lines: { text: string; own: boolean; mark: boolean }[] };
+
+/** What a part is now and what the preset makes of it. */
+function sides(p: Preset, id: PartId, l: steam.Live, sc: [string, string][]): [Side, Side] {
+	const none: Side = { text: 'None' };
+	const it = (i: Preset['frame'], fit = false): Side => (i ? { img: itemUrl(i.img), fit, text: i.title || 'Name not saved', own: !!i.title } : none);
+	const words = (v: string, long = false): Side => (v.trim() ? { text: v, own: true, long } : { text: 'Empty' });
+	const e = l.edit ?? {};
+	switch (id) {
+		case 'gameProfile':
+			return [it(l.eq.gameProfile), it(p.gameProfile)];
+		case 'background':
+			return [it(l.eq.background), it(p.background)];
+		case 'miniProfile':
+			return [it(l.eq.miniProfile), it(p.miniProfile)];
+		case 'frame':
+			return [it(l.eq.frame, true), it(p.frame, true)];
+		case 'theme': {
+			const th = (v?: string): Side => (v ? { text: v, own: true } : { text: 'Default' });
+			return [th(steam.liveTheme(l)), th(p.theme)];
+		}
+		case 'avatar': {
+			const av = (anim: Preset['animAvatar'], hash?: string): Side => (anim ? it(anim, true) : { img: avatarUrl(hash), fit: true, text: 'Uploaded picture' });
+			return [av(l.eq.animAvatar, steam.liveHash(l)), av(p.animAvatar, p.avatarHash)];
+		}
+		case 'badge': {
+			const bd = (b: Preset['badge']): Side => {
+				if (!b?.badgeid && !b?.communityitemid) return none;
+				const i = steam.badgeInfo(l.badges, b);
+				return { img: i.img, fit: true, text: i.name || 'A badge', own: !!i.name };
+			};
+			return [bd(l.badges?.FavoriteBadge), bd(p.badge)];
+		}
+		case 'showcases': {
+			const d = steam.scDiff(sc, l.showcases);
+			const line = (t: string, mark: boolean) => {
+				const empty = !t || t === '0';
+				const n = l.scNames.get(t);
+				return { text: empty ? 'Empty' : (n ?? 'Showcase'), own: !empty && !!n, mark };
+			};
+			return [{ lines: d.map((x) => line(x.now, false)) }, { lines: d.map((x) => line(x.then, x.changed)) }];
+		}
+		case 'name': {
+			const both = (a: string, b: string) => words([a, b].filter(Boolean).join('\n'), true);
+			return [both(String(e.strPersonaName ?? ''), String(e.strRealName ?? '')), both(p.text?.persona || String(e.strPersonaName ?? ''), p.text?.real ?? '')];
+		}
+		case 'summary':
+			return [words(String(e.strSummary ?? ''), true), words(p.text?.summary ?? '', true)];
+	}
+}
+
+function compare(p: Preset, id: PartId, l: steam.Live, sc: [string, string][]): HTMLElement {
+	const box = el('div', 'pp-cmp');
+	const [a, b] = sides(p, id, l, sc);
+	// both sides keep room for a picture when one has it, so they stay level
+	const pics = [a, b].some((s) => 'text' in s && s.img);
+	for (const [label, s, cls] of [
+		['Now', a, ''],
+		['With this preset', b, ' new'],
+	] as const) {
+		const side = el('div', `pp-side${cls}`);
+		side.appendChild(el('div', 'k', label));
+		const text = (t: string, own: boolean | undefined, more: string) => {
+			const d = el('div', `t${own ? '' : ' off'}${more}`);
+			if (own) d.setAttribute('data-no-i18n', 'text');
+			d.dir = 'auto';
+			d.textContent = t;
+			side.appendChild(d);
+			return d;
+		};
+		if ('lines' in s) s.lines.forEach((x) => (text(x.text, x.own, x.mark ? ' mark' : '').title = x.mark ? 'This showcase changes' : ''));
+		else {
+			if (pics) {
+				const pic = el('div', `pic${s.fit ? ' fit' : ''}`, s.img ? `<img src="${esc(s.img)}" alt="" decoding="async">` : '');
+				pic.querySelector('img')?.addEventListener('error', (e) => (e.target as HTMLElement).remove());
+				side.appendChild(pic);
+			}
+			text(s.text, s.own, s.long ? ' long' : '');
+		}
+		box.appendChild(side);
+	}
+	return box;
+}
+
+/**
+ * Apply a preset: choose the parts, keep a backup, apply step by step, check, done.
+ * `look`: opened to see what would change, so nothing is ever applied before the Apply button is pressed.
+ */
+export async function applyFlow(c: Ctx, p: Preset, look = false) {
 	if (busy) return busyNote();
 	busy = true;
 	let running = true;
-	const d = dialog(`Apply “${p.name}”`, 'Reading what your profile looks like right now…', false, () => running);
+	const title = look ? `What “${p.name}” changes` : `Apply “${p.name}”`;
+	const d = dialog(title, 'Reading what your profile looks like right now…', false, () => running);
+	d.back.querySelector('.pp-dlg')!.classList.add('mid');
 	const failClose = (msg: string) => {
 		running = false;
 		busy = false;
@@ -674,8 +792,10 @@ export async function applyFlow(c: Ctx, p: Preset) {
 	const parts = el('div', 'pp-parts');
 	const rows = new Map<PartId, HTMLElement>();
 	const boxes = new Map<PartId, HTMLInputElement>();
-	for (const x of avail) {
-		const isSame = steam.same(p, x.id, l, sc);
+	const sameNow = new Map(avail.map((x) => [x.id, steam.same(p, x.id, l, sc)]));
+	// what changes comes first
+	for (const x of [...avail.filter((y) => !sameNow.get(y.id)), ...avail.filter((y) => sameNow.get(y.id))]) {
+		const isSame = sameNow.get(x.id)!;
 		const row = el('label', 'pp-part');
 		const box = el('input') as HTMLInputElement;
 		box.type = 'checkbox';
@@ -694,10 +814,20 @@ export async function applyFlow(c: Ctx, p: Preset) {
 		const info = el('div', '', `<b>${esc(x.label)}</b><span>${esc(x.hint)}</span>`);
 		info.style.minWidth = '0';
 		row.append(box, info, el('span', `pp-st${isSame ? '' : ' chg'}`, isSame ? 'Same as now' : 'Will change'));
+		if (!isSame) {
+			row.classList.add('diff');
+			row.appendChild(compare(p, x.id, l, sc));
+		}
 		rows.set(x.id, row);
 		parts.appendChild(row);
 	}
-	d.setSub('Tick what to change. Untouched parts of your profile stay as they are.');
+	d.setSub(
+		[...sameNow.values()].every(Boolean)
+			? 'Your profile already looks like this preset.'
+			: look
+				? 'Nothing changes until you press Apply. Untick what you want to keep as it is now.'
+				: 'Tick what to change. Untouched parts of your profile stay as they are.',
+	);
 	d.bd.innerHTML = '';
 	if (!avail.length) return failClose('This preset holds nothing that can be applied.');
 	d.bd.appendChild(parts);
@@ -708,8 +838,9 @@ export async function applyFlow(c: Ctx, p: Preset) {
 	cancel.onclick = d.close;
 	const sync = () => {
 		go.disabled = ![...picks.values()].some(Boolean);
+		// a part that is different but not ticked isn't touched: say so
+		for (const [id, on] of picks) if (!sameNow.get(id)) setSt(id, on ? 'chg' : '', on ? 'Will change' : 'Stays as it is');
 	};
-	sync();
 	const setSt = (id: PartId, cls: string, text: string, note?: string) => {
 		const st = rows.get(id)?.querySelector('.pp-st');
 		if (st) {
@@ -724,6 +855,7 @@ export async function applyFlow(c: Ctx, p: Preset) {
 			info.appendChild(n);
 		}
 	};
+	sync();
 	let note: HTMLElement | undefined;
 	const run = async () => {
 		if (busy) return busyNote();
@@ -770,7 +902,7 @@ export async function applyFlow(c: Ctx, p: Preset) {
 				backupId = b.id;
 			}
 		} catch (e: any) {
-			d.setTitle(`Apply “${p.name}”`);
+			d.setTitle(title);
 			const msg = `Nothing was changed: ${String(e?.message ?? e).replace(/\.$/, '')}.${backup ? ' Untick the backup box to apply without one.' : ''}`;
 			if (!note) {
 				note = el('div', 'pp-note warn');
@@ -833,7 +965,7 @@ export async function applyFlow(c: Ctx, p: Preset) {
 		reload(c);
 	};
 	go.onclick = run;
-	if (!c.s.askFirst) run();
+	if (!c.s.askFirst && !look) run();
 	else go.focus();
 }
 
@@ -880,7 +1012,8 @@ export function page(c: Ctx, host: HTMLElement, close?: () => void) {
 		if (ok) name.value = '';
 	};
 	save.onclick = doSave;
-	name.onkeydown = (e) => e.key === 'Enter' && !e.isComposing && doSave();
+	// not `name.onkeydown = ...`: a handler set that way that returns false cancels the key, so nothing could be typed
+	name.addEventListener('keydown', (e) => e.key === 'Enter' && !e.isComposing && doSave());
 	bar.append(name, save);
 	const nav = el('div', 'pp-nav');
 	const tabs = el('div', 'pp-tabs');

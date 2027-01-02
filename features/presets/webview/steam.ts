@@ -303,6 +303,8 @@ export interface EditData {
 	edit: any;
 	badges: any;
 	showcases: Showcases;
+	/** what Steam calls each showcase type (from the editor's own lists, in the page's language) */
+	scNames: Map<string, string>;
 }
 
 async function fetchDoc(url: string): Promise<Document> {
@@ -349,7 +351,13 @@ export async function editData(sid: string): Promise<EditData> {
 	const doc = await fetchDoc(`${profileUrl(sid)}/edit/showcases`);
 	const { edit, badges } = readConfig(doc);
 	if (!edit) throw new SteamError('Could not read your profile settings from Steam');
-	return { edit, badges, showcases: readShowcases(doc) };
+	const scNames = new Map<string, string>();
+	doc.querySelectorAll('select[name="profile_showcase[]"] option').forEach((o) => {
+		const k = o.getAttribute('value') ?? '';
+		const n = (o.textContent ?? '').replace(/\s+/g, ' ').trim();
+		if (/^\d+$/.test(k) && k !== '0' && n) scNames.set(k, n);
+	});
+	return { edit, badges, showcases: readShowcases(doc), scNames };
 }
 
 /** Download the uploaded avatar picture as base64 (no data: prefix). */
@@ -474,17 +482,18 @@ export interface Live {
 	edit: any;
 	badges: any;
 	showcases: Showcases;
+	scNames: Map<string, string>;
 	at: number;
 }
 
 export async function live(sid: string): Promise<Live> {
 	const [eq, ed] = await Promise.all([equipped(sid), editData(sid)]);
-	return { eq, edit: ed.edit, badges: ed.badges, showcases: ed.showcases, at: Date.now() };
+	return { eq, edit: ed.edit, badges: ed.badges, showcases: ed.showcases, scNames: ed.scNames, at: Date.now() };
 }
 
 const idOf = (i?: Item | null) => i?.id ?? '0';
-const liveTheme = (l: Live) => normTheme(l.edit?.ActiveTheme?.theme_id);
-const liveHash = (l: Live) => String(l.edit?.strAvatarHash ?? '').toLowerCase();
+export const liveTheme = (l: Live) => normTheme(l.edit?.ActiveTheme?.theme_id);
+export const liveHash = (l: Live) => String(l.edit?.strAvatarHash ?? '').toLowerCase();
 const liveBadge = (l: Live) => {
 	const f = l.badges?.FavoriteBadge ?? {};
 	return `${normBadge(f.badgeid)}/${normBadge(f.communityitemid)}`;
@@ -586,6 +595,54 @@ function scSame(want: Showcases, have: Showcases): boolean {
 	const live = group(have);
 	for (const [k, vals] of group(sent)) if (JSON.stringify(vals) !== JSON.stringify(live.get(k) ?? [])) return false;
 	return true;
+}
+
+export interface ScSlot {
+	/** showcase type now and after applying ('0' or '' = empty slot) */
+	now: string;
+	then: string;
+	changed: boolean;
+}
+/** What applying the preset's showcases does to each slot of the profile, compared the way scSame does. */
+export function scDiff(want: Showcases, have: Showcases): ScSlot[] {
+	const sent = scForm(want, have);
+	const then = scVals(sent, 'profile_showcase[]');
+	const pids = scVals(have, 'profile_showcase_purchaseid[]');
+	const fields = (sc: Showcases, g: string) => {
+		const m = new Map<string, string>();
+		for (const [k, v] of sc) {
+			const f = k.match(/^(?:rgShowcaseConfig\[|profile_showcase_style_)(\d+)_(\d*)/);
+			if (f && scGroup(f[1], f[2]) === g) m.set(k, `${m.get(k) ?? ''}\n${v}`);
+		}
+		return m;
+	};
+	return scVals(have, 'profile_showcase[]').map((now, i) => {
+		const t = then[i] ?? now;
+		const g = scGroup(t, pids[i] ?? '');
+		const live = fields(have, g);
+		return { now, then: t, changed: now !== t || [...fields(sent, g)].some(([k, v]) => live.get(k) !== v) };
+	});
+}
+
+/** A badge's name and picture, wherever Steam's badge data of the editor page holds it. */
+export function badgeInfo(badges: any, b: { badgeid?: string; communityitemid?: string } | undefined): { name: string; img: string } {
+	const out = { name: '', img: '' };
+	const cid = normBadge(b?.communityitemid);
+	const bid = normBadge(b?.badgeid);
+	if (!cid && !bid) return out;
+	const walk = (v: any, depth: number): boolean => {
+		if (!v || typeof v !== 'object' || depth > 5) return false;
+		if (cid ? normBadge(v.communityitemid) === cid : normBadge(v.badgeid) === bid && !normBadge(v.communityitemid)) {
+			const name = [v.name, v.title, v.badge_name].find((x) => typeof x === 'string' && x);
+			const img = [v.icon, v.image, v.icon_url, v.image_url].find((x) => typeof x === 'string' && /^https:\/\/[\w.-]+\.(steamstatic|akamaihd)\.(com|net)\//.test(x));
+			out.name ||= name ?? '';
+			out.img ||= img ?? '';
+			if (out.name) return true;
+		}
+		return Object.values(v).some((x) => walk(x, depth + 1));
+	};
+	walk(badges, 0);
+	return out;
 }
 
 /** True when this part of the preset already matches the live profile (showcases: give the preset's fields). */
