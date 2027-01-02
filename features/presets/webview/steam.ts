@@ -327,13 +327,16 @@ function readConfig(doc: Document) {
 	return { edit: parse('data-profile-edit'), badges: parse('data-profile-badges') };
 }
 
+/** The chosen option. Steam marks two in some lists (an empty one, then the real one): a browser takes the last. */
+const chosenOf = (sel: HTMLSelectElement) => [...sel.querySelectorAll('option[selected]')].pop();
+
 /** Showcase fields as the editor page holds them, the way a real form submit would send them. */
 function readShowcases(doc: Document): Showcases {
 	const pairs: Showcases = [];
 	const sels = [...doc.querySelectorAll<HTMLSelectElement>('select[name="profile_showcase[]"]')];
 	const pids = [...doc.querySelectorAll<HTMLInputElement>('input[name="profile_showcase_purchaseid[]"]')];
 	sels.forEach((sel, i) => {
-		const opt = sel.querySelector('option[selected]');
+		const opt = chosenOf(sel);
 		const type = opt?.getAttribute('value') ?? sel.value;
 		// the purchase id is on the chosen option; the hidden field is empty until Steam's own script fills it from there
 		const pid = opt?.getAttribute('data-purchaseid') ?? (doc.getElementById(`showcase_${i}_purchaseid`) as HTMLInputElement | null)?.value ?? pids[i]?.value;
@@ -343,7 +346,7 @@ function readShowcases(doc: Document): Showcases {
 	doc.querySelectorAll<HTMLInputElement | HTMLSelectElement | HTMLTextAreaElement>('[name^="rgShowcaseConfig"], [name^="profile_showcase_style"]').forEach((f) => {
 		if ((f as HTMLInputElement).disabled) return;
 		if (f instanceof HTMLInputElement && (f.type === 'checkbox' || f.type === 'radio') && !f.hasAttribute('checked')) return;
-		const v = f instanceof HTMLSelectElement ? (f.querySelector('option[selected]')?.getAttribute('value') ?? f.value) : f instanceof HTMLTextAreaElement ? f.textContent ?? '' : f.getAttribute('value') ?? '';
+		const v = f instanceof HTMLSelectElement ? (chosenOf(f)?.getAttribute('value') ?? f.value) : f instanceof HTMLTextAreaElement ? f.textContent ?? '' : f.getAttribute('value') ?? '';
 		pairs.push([f.name, v]);
 	});
 	return cleanShowcases(pairs);
@@ -589,7 +592,13 @@ function scForm(want: Showcases, have: Showcases, offered?: Map<string, string>)
 	const wt = scVals(want, 'profile_showcase[]');
 	const ht = scVals(have, 'profile_showcase[]');
 	const wp = scVals(want, 'profile_showcase_purchaseid[]').slice(0, wt.length);
-	const hp = scVals(have, 'profile_showcase_purchaseid[]').map((pid, i) => (i < wt.length && offered?.has(scKey(wt[i], wp[i] ?? '')) ? (wp[i] ?? '') : pid));
+	const hp = scVals(have, 'profile_showcase_purchaseid[]').map((pid, i) => {
+		if (i >= wt.length) return pid;
+		const mine = wp[i] ?? '';
+		// an empty slot has no id of its own, whatever was in the slot before
+		if (!wt[i] || wt[i] === '0') return noPid(mine) ? mine : '';
+		return offered?.has(scKey(wt[i], mine)) ? mine : pid;
+	});
 	const renames = scRenames(want, wp, hp);
 	const renamed = (k: string) => (renames.size ? k.replace(SC_FIELD, (all, head: string, pid: string) => (renames.has(pid) ? head + renames.get(pid) : all)) : k);
 	const out: Showcases = [];
