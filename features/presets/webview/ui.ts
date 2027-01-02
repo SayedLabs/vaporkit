@@ -82,7 +82,11 @@ select.pp-in option{background:var(--sph-bg,#1b2533);color:var(--sph-strong,#fff
 .pp-back{position:fixed;inset:0;z-index:100000;background:rgba(0,0,0,.62);display:flex;align-items:center;justify-content:center;padding:20px}
 .pp-dlg{width:min(620px,100%);max-height:calc(100vh - 40px);overflow:auto;border-radius:max(var(--sph-radius,8px),6px);background:var(--sph-page,#0f1620);border:1px solid var(--sph-line,rgba(255,255,255,.1));box-shadow:0 24px 70px rgba(0,0,0,.7)}
 .pp-dlg.wide{width:min(980px,100%)}
-.pp-dlg.mid{width:min(760px,100%)}
+.pp-dlg{outline:none}
+.pp-dlg.mid{width:min(760px,100%);display:flex;flex-direction:column;overflow:hidden}
+.pp-dlg.mid>header,.pp-dlg.mid>footer{flex:none}
+.pp-dlg.mid>.bd{flex:0 1 auto;min-height:0;overflow:auto}
+.pp-parts>.full{grid-column:1/-1}
 .pp-dlg header{display:grid;grid-template-columns:minmax(0,1fr) 32px;align-items:center;gap:10px;padding:16px 18px;border-bottom:1px solid var(--sph-line,rgba(255,255,255,.09))}
 .pp-dlg header h3{margin:0;color:var(--sph-strong,#fff);font-size:16px;font-weight:600;overflow-wrap:anywhere}
 .pp-dlg header p{margin:2px 0 0;color:var(--sph-muted,#8f98a0);font-size:12px}
@@ -91,7 +95,6 @@ select.pp-in option{background:var(--sph-bg,#1b2533);color:var(--sph-strong,#fff
 .pp-x{all:unset;width:32px;height:32px;border-radius:8px;display:flex;align-items:center;justify-content:center;cursor:pointer;color:var(--sph-muted,#8f98a0)}
 .pp-x:hover{background:var(--sph-hover,rgba(255,255,255,.1));color:var(--sph-strong,#fff)}
 .pp-parts{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
-.pp-parts>:last-child:nth-child(odd){grid-column:1/-1}
 .pp-part{display:grid;grid-template-columns:18px minmax(0,1fr) auto;gap:10px;align-items:center;padding:9px 11px;border-radius:var(--sph-radius-sm,6px);background:var(--sph-fill,rgba(255,255,255,.05));border:1px solid transparent;cursor:pointer;user-select:none}
 .pp-part:hover{border-color:var(--sph-line,rgba(255,255,255,.14))}
 .pp-part input{margin:0;width:16px;height:16px;accent-color:var(--sph-accent,#67c1f5);cursor:pointer}
@@ -108,7 +111,9 @@ select.pp-in option{background:var(--sph-bg,#1b2533);color:var(--sph-strong,#fff
 .pp-side .t{color:var(--sph-text,#c6d4df);font-size:12px;line-height:1.4;overflow-wrap:anywhere}
 .pp-side .long{white-space:pre-wrap;max-height:150px;overflow:auto;user-select:text}
 .pp-side .off{color:var(--sph-muted,#8f98a0)}
-.pp-side .mark{color:var(--sph-accent,#67c1f5)}
+.pp-side .ln{padding:2px 6px;border-radius:4px;color:var(--sph-muted,#8f98a0)}
+.pp-side .ln.mark{background:var(--sph-hover,rgba(255,255,255,.14));color:var(--sph-strong,#fff);font-weight:600}
+.pp-side .ln+.ln{margin-top:2px}
 .pp-card.open .pp-pv,.pp-card.open .pp-meta{cursor:pointer}
 .pp-pv:focus-visible{outline:2px solid var(--sph-accent,#67c1f5);outline-offset:-2px}
 .pp-st{font-size:11px;padding:1px 8px;border-radius:999px;background:var(--sph-fill,rgba(255,255,255,.07));color:var(--sph-muted,#8f98a0);white-space:nowrap}
@@ -708,12 +713,12 @@ function sides(p: Preset, id: PartId, l: steam.Live, sc: [string, string][]): [S
 		}
 		case 'showcases': {
 			const d = steam.scDiff(sc, l.showcases);
-			const line = (t: string, mark: boolean) => {
+			const line = (t: string, pid: string, mark: boolean) => {
 				const empty = !t || t === '0';
-				const n = l.scNames.get(t);
+				const n = l.scNames.get(steam.scKey(t, pid)) ?? l.scNames.get(steam.scKey(t, ''));
 				return { text: empty ? 'Empty' : (n ?? 'Showcase'), own: !empty && !!n, mark };
 			};
-			return [{ lines: d.map((x) => line(x.now, false)) }, { lines: d.map((x) => line(x.then, x.changed)) }];
+			return [{ lines: d.map((x) => line(x.now, x.pid, false)) }, { lines: d.map((x) => line(x.then, x.pid, x.changed)) }];
 		}
 		case 'name': {
 			const both = (a: string, b: string) => words([a, b].filter(Boolean).join('\n'), true);
@@ -743,7 +748,7 @@ function compare(p: Preset, id: PartId, l: steam.Live, sc: [string, string][]): 
 			side.appendChild(d);
 			return d;
 		};
-		if ('lines' in s) s.lines.forEach((x) => (text(x.text, x.own, x.mark ? ' mark' : '').title = x.mark ? 'This showcase changes' : ''));
+		if ('lines' in s) s.lines.forEach((x) => (text(x.text, x.own, x.mark ? ' ln mark' : ' ln').title = x.mark ? 'This showcase changes' : ''));
 		else {
 			if (pics) {
 				const pic = el('div', `pic${s.fit ? ' fit' : ''}`, s.img ? `<img src="${esc(s.img)}" alt="" decoding="async">` : '');
@@ -793,10 +798,14 @@ export async function applyFlow(c: Ctx, p: Preset, look = false) {
 	const rows = new Map<PartId, HTMLElement>();
 	const boxes = new Map<PartId, HTMLInputElement>();
 	const sameNow = new Map(avail.map((x) => [x.id, steam.same(p, x.id, l, sc)]));
-	// what changes comes first
-	for (const x of [...avail.filter((y) => !sameNow.get(y.id)), ...avail.filter((y) => sameNow.get(y.id))]) {
+	// what changes comes first; long ones take a whole line, and so does the last of an odd group: no holes, both sides level
+	const long = (id: PartId) => id === 'showcases' || id === 'summary';
+	const groups = [avail.filter((y) => !sameNow.get(y.id) && !long(y.id)), avail.filter((y) => !sameNow.get(y.id) && long(y.id)), avail.filter((y) => sameNow.get(y.id))];
+	const full = new Set<PartId>(groups[1].map((y) => y.id));
+	for (const g of [groups[0], groups[2]]) if (g.length % 2) full.add(g[g.length - 1].id);
+	for (const x of groups.flat()) {
 		const isSame = sameNow.get(x.id)!;
-		const row = el('label', 'pp-part');
+		const row = el('label', `pp-part${full.has(x.id) ? ' full' : ''}`);
 		const box = el('input') as HTMLInputElement;
 		box.type = 'checkbox';
 		box.checked = c.s.applyParts[x.id] !== false && !isSame;
@@ -909,6 +918,7 @@ export async function applyFlow(c: Ctx, p: Preset, look = false) {
 				d.bd.prepend(note);
 			}
 			note.textContent = msg;
+			note.scrollIntoView({ block: 'nearest' });
 			cancel.style.visibility = '';
 			keep.style.pointerEvents = '';
 			parts.querySelectorAll('input').forEach((i) => ((i as HTMLInputElement).disabled = false));
@@ -966,7 +976,8 @@ export async function applyFlow(c: Ctx, p: Preset, look = false) {
 	};
 	go.onclick = run;
 	if (!c.s.askFirst && !look) run();
-	else go.focus();
+	// not the Apply button: a second Enter must not apply by accident, and the dialog stays at its top
+	else d.back.querySelector<HTMLElement>('[role=dialog]')?.focus({ preventScroll: true });
 }
 
 // ---------------------------------------------------------------- the page itself

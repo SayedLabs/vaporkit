@@ -303,7 +303,7 @@ export interface EditData {
 	edit: any;
 	badges: any;
 	showcases: Showcases;
-	/** what Steam calls each showcase type (from the editor's own lists, in the page's language) */
+	/** what Steam calls each showcase, by scKey: type and purchase id (from the editor's own lists, in the page's language) */
 	scNames: Map<string, string>;
 }
 
@@ -347,6 +347,8 @@ function readShowcases(doc: Document): Showcases {
 	return cleanShowcases(pairs);
 }
 
+export const scKey = (type: string, pid: string) => `${type}_${/^0*$/.test(pid) ? '' : pid}`;
+
 export async function editData(sid: string): Promise<EditData> {
 	const doc = await fetchDoc(`${profileUrl(sid)}/edit/showcases`);
 	const { edit, badges } = readConfig(doc);
@@ -354,8 +356,14 @@ export async function editData(sid: string): Promise<EditData> {
 	const scNames = new Map<string, string>();
 	doc.querySelectorAll('select[name="profile_showcase[]"] option').forEach((o) => {
 		const k = o.getAttribute('value') ?? '';
-		const n = (o.textContent ?? '').replace(/\s+/g, ' ').trim();
-		if (/^\d+$/.test(k) && k !== '0' && n) scNames.set(k, n);
+		// without the notes Steam adds behind a name ("[Level 3]", "- No valid items to showcase")
+		const n = (o.textContent ?? '')
+			.replace(/\s+/g, ' ')
+			.replace(/ - No valid items.*$/, '')
+			.replace(/\s*\[[^\]]*\]\s*$/, '')
+			.trim();
+		// a type can be listed twice: the free one and the one bought in the Points Shop, with another name
+		if (/^\d+$/.test(k) && k !== '0' && n) scNames.set(scKey(k, o.getAttribute('data-purchaseid') ?? ''), n);
 	});
 	return { edit, badges, showcases: readShowcases(doc), scNames };
 }
@@ -501,7 +509,7 @@ const liveBadge = (l: Live) => {
 const isSlot = (k: string) => k === 'profile_showcase[]' || k === 'profile_showcase_purchaseid[]';
 const scVals = (sc: Showcases, k: string) => sc.filter(([n]) => n === k).map(([, v]) => v);
 // a showcase's own fields are named after its type and its slot's purchase id ("rgShowcaseConfig[4_0][0][appid]")
-const scGroup = (type: string, pid: string) => `${type}_${/^0*$/.test(pid) ? '' : pid}`;
+const scGroup = scKey;
 const SC_FIELD = /^(rgShowcaseConfig\[\d+_|profile_showcase_style_\d+_)(\d*)/;
 const noPid = (pid: string) => /^0*$/.test(pid);
 /**
@@ -601,6 +609,8 @@ export interface ScSlot {
 	/** showcase type now and after applying ('0' or '' = empty slot) */
 	now: string;
 	then: string;
+	/** the slot's purchase id ('' or '0' = a free slot) */
+	pid: string;
 	changed: boolean;
 }
 /** What applying the preset's showcases does to each slot of the profile, compared the way scSame does. */
@@ -620,7 +630,7 @@ export function scDiff(want: Showcases, have: Showcases): ScSlot[] {
 		const t = then[i] ?? now;
 		const g = scGroup(t, pids[i] ?? '');
 		const live = fields(have, g);
-		return { now, then: t, changed: now !== t || [...fields(sent, g)].some(([k, v]) => live.get(k) !== v) };
+		return { now, then: t, pid: pids[i] ?? '', changed: now !== t || [...fields(sent, g)].some(([k, v]) => live.get(k) !== v) };
 	});
 }
 
