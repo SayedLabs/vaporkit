@@ -70,7 +70,7 @@ select.pp-in option{background:var(--sph-bg,#1b2533);color:var(--sph-strong,#fff
 .pp-who .sub{display:block;color:#e2e8ee;opacity:.85;font-size:11.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .pp-tag{position:absolute;top:8px;inset-inline-start:8px;z-index:1;font-size:10.5px;padding:1px 8px;border-radius:999px;background:rgba(0,0,0,.6);color:#fff}
 .pp-meta{padding:10px 12px 0;color:var(--sph-muted,#8f98a0);font-size:12px;min-height:44px}
-.pp-row{display:grid;grid-template-columns:minmax(0,1fr) 32px;gap:8px;padding:10px 12px 12px}
+.pp-row{margin-top:auto;display:grid;grid-template-columns:minmax(0,1fr) 32px;gap:8px;padding:10px 12px 12px}
 .pp-row .pp-btn{padding:0}
 .pp-empty{padding:36px 20px;text-align:center;color:var(--sph-muted,#8f98a0);border:1px dashed var(--sph-line,rgba(255,255,255,.14));border-radius:var(--sph-radius,8px)}
 .pp-empty b{display:block;color:var(--sph-strong,#fff);font-size:14px;margin-bottom:4px}
